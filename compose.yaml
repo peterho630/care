@@ -1,0 +1,22 @@
+services:
+  care:
+    build:
+      context: .
+    container_name: care
+    restart: unless-stopped
+    environment:
+      CARE_SECRET_KEY: ${CARE_SECRET_KEY}
+      CARE_DATABASE_PATH: /data/care.db
+      CARE_SECURE_COOKIES: ${CARE_SECURE_COOKIES:-0}
+      CARE_EXTENSION_CHROME_URL: ${CARE_EXTENSION_CHROME_URL:-}
+      CARE_EXTENSION_EDGE_URL: ${CARE_EXTENSION_EDGE_URL:-}
+    ports:
+      - "18000:8000"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

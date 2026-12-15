@@ -1,0 +1,18 @@
+<section class="panel trend-panel" data-trend-chart>
+  <div class="trend-heading">
+    <div><h2>近十二月營運趨勢</h2><p class="muted">切換指標查看排班、完成服務、時數與估算營收。</p></div>
+    <div class="trend-switcher" role="group" aria-label="趨勢指標">
+      <button type="button" class="btn sm active" data-trend-metric="scheduled" data-toggle-target="trend-chart">排班</button>
+      <button type="button" class="btn sm ghost" data-trend-metric="completed" data-toggle-target="trend-chart">完成</button>
+      <button type="button" class="btn sm ghost" data-trend-metric="minutes" data-toggle-target="trend-chart">時數</button>
+      <button type="button" class="btn sm ghost" data-trend-metric="revenue" data-toggle-target="trend-chart">營收</button>
+    </div>
+  </div>
+  <div class="chart-bars trend-chart" data-trend-bars aria-label="近十二月趨勢圖">
+    {% set max_value=(months|map(attribute='scheduled')|max) or 1 %}
+    {% for month in months %}<div class="bar-col" data-scheduled="{{ month.scheduled }}" data-completed="{{ month.completed }}" data-minutes="{{ month.minutes }}" data-revenue="{{ month.revenue }}"><div class="bar" style="height:{{ 20 + (month.scheduled/max_value*150)|int }}px" title="排班 {{ month.scheduled }} / 完成 {{ month.completed }}"></div><strong data-trend-value>{{ month.scheduled }}</strong><small>{{ month.label[5:] }}</small></div>{% endfor %}
+  </div>
+  <div class="table-scroll"><table class="analytics-table"><thead><tr><th>月份</th><th>排班</th><th>已完成</th><th>服務時數</th><th>估算營收</th><th>達成率</th></tr></thead><tbody>
+    {% for month in months %}<tr><td>{{ month.label }}</td><td>{{ month.scheduled }}</td><td>{{ month.completed }}</td><td>{{ (month.minutes/60)|round(1) }}</td><td>${{ '{:,}'.format(month.revenue) }}</td><td>{{ ((month.completed/month.scheduled*100) if month.scheduled else 0)|round(1) }}%</td></tr>{% else %}<tr><td colspan="6" class="empty-result">尚無趨勢資料</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>

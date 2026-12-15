@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.git/
+.env
+care.db
+backups/
+research/
+node_modules/
+*.log
+data/
+synology-deploy/
+.venv/

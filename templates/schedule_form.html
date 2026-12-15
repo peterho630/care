@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block page_title %}{{ '編輯排班' if schedule.id else '新增排班' }}{% endblock %}
+{% block content %}
+{% set is_recurring = series or schedule.occurrence or '[週期]' in (schedule.notes or '') %}
+{% set selected_weekdays = series.weekdays.split(',') if series and series.weekdays else ([series.weekday|string] if series and series.weekday is not none else [schedule.service_date.weekday()|string]) %}
+{% macro service_item_row(index, row=none, is_template=false) %}
+<div class="schedule-item-row" data-schedule-item-row>
+  <label>項目 <span data-item-number>{{ index + 1 }}</span><select name="service_item_ids" data-schedule-item {{ 'required' if index == 0 and not is_template }}><option value="">不使用</option>{% for item in items %}<option value="{{ item.id }}" data-default-minutes="{{ service_time_defaults.get(item.id, item.unit_minutes) }}" {{ 'selected' if not is_template and ((row and row.service_item_id == item.id) or (not row and index == 0 and schedule.service_item_id == item.id)) }}>{{ item.code }} {{ item.name }}</option>{% endfor %}</select></label>
+  <label>數量<input type="number" name="quantities" min="1" value="{{ row.quantity if row else (schedule.quantity if index == 0 and not is_template else 1) }}" data-schedule-quantity></label>
+  <label>單次分鐘<input type="number" name="minutes" min="1" value="{{ row.minutes if row else '' }}" data-schedule-minutes><small data-schedule-total-minutes>依個案綁定時間或機構建議時間帶入</small></label>
+  <label>項目開始<input type="time" name="item_start_times" value="{{ (row.start_time or schedule.start_time).strftime('%H:%M') if row else schedule.start_time.strftime('%H:%M') }}" data-schedule-item-start readonly></label>
+  <label>項目結束<input type="time" name="item_end_times" value="{{ (row.end_time or schedule.end_time).strftime('%H:%M') if row else schedule.end_time.strftime('%H:%M') }}" data-schedule-item-end readonly></label>
+  <label>項目／經費類型<select name="item_types"><option value="">依服務項目</option>{% for value in ['補助','自費','其他'] %}<option {{ 'selected' if row and row.item_type == value }}>{{ value }}</option>{% endfor %}</select></label>
+  <label class="check-line"><input type="checkbox" name="merge_surcharges" value="{{ index }}" {{ 'checked' if row and row.merge_surcharge }}>合併加成</label>
+  <button class="btn ghost schedule-item-remove" type="button" data-remove-schedule-item>移除</button>
+</div>
+{% endmacro %}
+<form class="luna-edit-form shift-edit-form" method="post" data-schedule-form data-schedule-existing="{{ 1 if schedule.id else 0 }}" data-service-time-url="{{ url_for('client_service_time_defaults', item_id=0) }}" data-conflict-url="{{ url_for('schedule_conflicts') }}">
+  <input type="hidden" name="return_to" value="{{ return_to }}">
+  <input type="hidden" name="schedule_id" value="{{ schedule.id or '' }}">
+  <input type="hidden" name="allow_overlap" value="0" data-allow-overlap>
+  <div class="edit-toolbar"><button class="btn gold" type="submit">儲存</button><a class="btn ghost" href="{{ return_to }}">取消</a></div>
+  <section class="panel edit-section">
+    <h2>排班資料</h2>
+    <div class="edit-fields">
+      <label>個案 *<input type="search" list="schedule-client-options" value="{{ selected_client.case_no ~ '｜' ~ selected_client.name if selected_client else '' }}" placeholder="輸入姓名或案號搜尋" autocomplete="off" required data-schedule-client-search><input type="hidden" name="client_id" value="{{ selected_client.id if selected_client else '' }}" data-schedule-client><datalist id="schedule-client-options">{% for client in clients %}<option value="{{ client.case_no }}｜{{ client.name }}" data-client-id="{{ client.id }}"></option>{% endfor %}</datalist><small>可直接輸入姓名或案號，再從建議清單選取。</small></label>
+      <label>服務人員 *<select name="employee_id" required>{% for employee in employees %}<option value="{{ employee.id }}" {{ 'selected' if schedule.employee_id == employee.id }}>{{ employee.code }}｜{{ employee.name }}</option>{% endfor %}</select></label>
+      <label>排班類型<select name="schedule_type" data-schedule-type><option value="單次排班" {{ 'selected' if not is_recurring }}>單次排班</option><option value="週期排班" {{ 'selected' if is_recurring }}>週期排班</option></select>{% if schedule.occurrence %}<small>系列 #{{ schedule.occurrence.series_id }}，第 {{ schedule.occurrence.sequence + 1 }} 次；本頁只編輯目前這次。</small>{% endif %}</label>
+      <label>服務／開始日期 *<input type="date" name="service_date" value="{{ schedule.service_date }}" required></label>
+      <label>開始時間 *<input type="time" name="start_time" value="{{ schedule.start_time.strftime('%H:%M') if schedule.start_time else '09:00' }}" required></label>
+      <label>結束時間（自動）*<input type="time" name="end_time" value="{{ schedule.end_time.strftime('%H:%M') if schedule.end_time else '10:00' }}" required readonly><small>依所有服務項目的單次分鐘 × 數量依序計算。</small></label>
+      <label>加班類型<select name="overtime_type"><option value="平日" {{ 'selected' if schedule.overtime_type == '平日' }}>平日</option><option value="休息日" {{ 'selected' if schedule.overtime_type == '休息日' }}>休息日</option><option value="國定假日" {{ 'selected' if schedule.overtime_type == '國定假日' }}>國定假日</option></select></label>
+      <label>排班狀態<select name="status">{% if schedule.status == '已簽退' %}<option value="已簽退" selected>已簽退（僅保留）</option>{% endif %}{% for value in ['尚未執行','已簽到','案主請假','請假申請中','居服員請假無代','居服員請假有代','服務未遇'] %}<option value="{{ value }}" {{ 'selected' if schedule.status == value }}>{{ value }}</option>{% endfor %}</select><small>已簽退請使用下方「補登完成」。</small></label>
+      <div class="recurrence-fields span-2" data-recurrence-options {{ 'hidden' if not is_recurring }}>
+        <label>週期類型 *<select name="recurrence_type" data-recurrence-type {{ 'disabled' if schedule.id }}><option value="weekly" {{ 'selected' if not series or series.recurrence_type == 'weekly' }}>每週</option><option value="biweekly" {{ 'selected' if series and series.recurrence_type == 'biweekly' }}>隔週</option><option value="monthly" {{ 'selected' if series and series.recurrence_type == 'monthly' }}>每月</option></select></label>
+        <fieldset data-recurrence-weekday><legend>週期（星期，可複選）*</legend><div class="weekday-options">{% for value,label in [(0,'星期一'),(1,'星期二'),(2,'星期三'),(3,'星期四'),(4,'星期五'),(5,'星期六'),(6,'星期日')] %}<label><input type="checkbox" name="recurrence_weekdays" value="{{ value }}" {{ 'checked' if value|string in selected_weekdays }} {{ 'disabled' if schedule.id }}>{{ label }}</label>{% endfor %}</div></fieldset>
+        <label>結束日期 *<input type="date" name="recurrence_end" value="{{ series.end_date if series and series.end_date else '' }}" {{ 'disabled' if schedule.id }} data-recurrence-end></label>
+        <small>{{ '此處顯示原系列規則；編輯只影響目前這次。' if schedule.id else '每週、隔週依所選星期建立；每月依開始日期的日建立，月底會自動調整。最多 104 筆。' }}</small>
+      </div>
+      <label class="span-2">備註<textarea name="notes" rows="4">{{ (schedule.notes or '')|replace('[週期] ', '') }}</textarea></label>
+    </div>
+  </section>
+  <section class="panel edit-section">
+    <h2>服務項目（可重複選擇同碼以保留拆分列）</h2>
+    <div class="schedule-item-toolbar"><button class="btn info" type="button" data-add-schedule-item>＋新增服務項目</button><small>可依需求持續新增，不限三項。</small></div>
+    <div class="schedule-item-grid" data-schedule-item-grid>
+      {% set row_count = [1, form_items|length]|max %}
+      {% for index in range(row_count) %}{% set row = form_items[index] if index < form_items|length else none %}{{ service_item_row(index, row) }}{% endfor %}
+    </div>
+    <template data-schedule-item-template>{{ service_item_row(0, none, true) }}</template>
+  </section>
+  <section class="panel edit-section shift-preview"><h2>排班提醒</h2><div class="edit-fields"><p>儲存後會立即出現在總班表、個案班表與員工班表；補登簽退後同步建立服務紀錄。</p></div></section>
+  <div class="edit-toolbar bottom"><button class="btn gold" type="submit">儲存</button><a class="btn ghost" href="{{ return_to }}">取消</a></div>
+</form>
+{% if schedule.id %}<div class="edit-toolbar bottom"><form method="post" action="{{ url_for('schedule_complete', item_id=schedule.id) }}"><input type="hidden" name="return_to" value="{{ return_to }}"><button class="btn info" {{ 'disabled' if schedule.status == '已簽退' }}>補登完成</button></form><form method="post" action="{{ url_for('schedule_delete', item_id=schedule.id) }}" onsubmit="return confirm('確定刪除此排班？')"><input type="hidden" name="return_to" value="{{ return_to }}"><button class="btn danger">刪除目前排班</button></form></div>{% endif %}
+{% endblock %}

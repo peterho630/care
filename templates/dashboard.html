@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block page_heading %}{% endblock %}
+{% block content %}
+<div class="luna-dashboard dashboard-parity">
+  <section class="dashboard-overview" aria-label="機構概況">
+    <article><span class="dashboard-icon">♟</span><span>在職居服員</span><strong>{{ stats.employees }}</strong></article>
+    <article><span class="dashboard-icon">▤</span><span>服務中個案</span><strong>{{ stats.clients }}</strong></article>
+    <div class="dashboard-update"><span>上次更新時間： {{ updated_at.strftime('%Y/%m/%d %H:%M') }}</span><button class="btn info sm" type="button" disabled id="dashboard-refresh">⟳ 更新</button></div>
+    <article><span class="dashboard-icon">⌁</span><span>本月新增個案</span><strong>{{ stats.month_new }}</strong></article>
+    <article><span class="dashboard-icon">⊘</span><span>本月暫停個案</span><strong>{{ stats.paused }}</strong></article>
+    <article><span class="dashboard-icon">×</span><span>本月結案個案</span><strong>{{ stats.closed }}</strong></article>
+  </section>
+  <h2 class="dashboard-today-title">今日狀況</h2>
+  <section class="dashboard-today-layout">
+    <div class="dashboard-today-cards">
+      <article class="dashboard-mini-card"><h3>▣ 居服員出勤</h3><p>上班：<strong>{{ stats.attendance }}</strong></p><p>請假：<strong>{{ stats.leave }}</strong></p></article>
+      <article class="dashboard-mini-card"><h3>＄ 預估營收</h3><p>預計：<strong>{{ '{:,}'.format(stats.planned_revenue) }}</strong></p><p>實際：<strong>{{ '{:,}'.format(stats.actual_revenue) }}</strong></p></article>
+      <article class="dashboard-mini-card"><h3>▤ 個案</h3><p>服務中：<strong>{{ stats.today_active_clients }}</strong></p><p>請假：<strong>{{ stats.client_leave }}</strong></p><p>暫停：<strong>{{ stats.client_paused }}</strong></p></article>
+      <article class="dashboard-mini-card"><h3>▦ 服務</h3><p>預排班：<strong>{{ stats.today_schedules }}</strong></p><p>已執行：<strong>{{ stats.today_completed }}</strong></p><p>達成率：<strong>{{ stats.completion_rate }}%</strong></p></article>
+      <article class="dashboard-mini-card dashboard-temperature-card"><h3>♨ 居服員體溫</h3><div class="dashboard-chart-copy"><div><p>正常：<strong>{{ stats.temperature_normal }}</strong></p><p>異常：<strong>{{ stats.temperature_abnormal }}</strong></p><p>未量：<strong>{{ stats.temperature_missing }}</strong></p></div><div><div class="dashboard-pie small" style="background:{{ temperature_gradient }}" role="img" aria-label="居服員體溫統計圖"></div><div class="dashboard-legend"><span style="--c:#c9f59d">正常</span><span style="--c:#fff1a8">異常</span><span style="--c:#ef9e98">未量</span></div></div></div></article>
+    </div>
+    <article class="dashboard-anomaly-card"><h3>！ 異常情況</h3><div class="anomaly-copy"><p>離線打卡：<strong>{{ stats.offline_clocking }}</strong></p><p>時數不足：<strong>{{ stats.under_hours }}</strong></p><p>未打卡：<strong>{{ stats.not_clocked }}</strong></p><p>時數超時：<strong>{{ stats.over_hours }}</strong></p><p>無定位：<strong>{{ stats.missing_location }}</strong></p><p>服務未遇：<strong>{{ stats.service_missed }}</strong></p><p>申訴事件：<strong>{{ stats.complaints }}</strong></p><p>服務備註：<strong>{{ stats.service_notes }}</strong></p><p>量測異常：<strong>{{ stats.temperature_abnormal }}</strong></p></div><div class="dashboard-pie anomaly" style="background:{{ anomaly_gradient }}" role="img" aria-label="今日異常情況統計圖"></div><div class="dashboard-legend anomaly-legend">{% for item in anomaly_legend %}<span style="--c:{{ item.color }}">{{ item.label }}</span>{% endfor %}</div></article>
+    <aside class="dashboard-reminder-column"><h2>到期提醒</h2><details open><summary>⌄ 督導訪視紀錄</summary><table><thead><tr><th>編號</th><th>個案姓名</th><th>到期日期</th></tr></thead><tbody>{% for row in due_visits %}<tr><td>{{ loop.index }}</td><td><a href="{{ url_for('visit_records', edit=row.id, review_status='all') }}">{{ row.client.name }}</a></td><td>{{ row.next_review_on }}</td></tr>{% else %}<tr><td colspan="3">無資料</td></tr>{% endfor %}</tbody></table></details><details open><summary>⌄ 證書過期</summary><table><thead><tr><th>員工</th><th>證書</th><th>到期日期</th></tr></thead><tbody>{% for row in expired_certificates %}<tr><td><a href="{{ url_for('employee_detail', item_id=row.employee_id, tab='certificate') }}">{{ row.employee.name }}</a></td><td>{{ row.cert_type }}</td><td>{{ row.expires_on }}</td></tr>{% else %}<tr><td colspan="3">無資料</td></tr>{% endfor %}</tbody></table></details></aside>
+  </section>
+</div>
+<script>
+  const refresh = document.getElementById('dashboard-refresh');
+  setTimeout(() => refresh.disabled = false, 60000);
+  refresh.onclick = () => { refresh.disabled = true; location.reload(); };
+</script>
+{% endblock %}

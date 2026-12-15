@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block page_title %}仁寶自動同步{% endblock %}
+{% block content %}
+<section class="panel renbao-sync-page extension-only-sync">
+  <div class="sync-hero">
+    <div class="sync-hero-copy">
+      <h2>同步個案與員工</h2>
+      <p>① 在同一個瀏覽器登入 <a href="https://luna.compal-health.com/case" target="_blank" rel="noopener">仁寶</a>。</p>
+      <p>② 開啟個案或員工列表。要補明細，請一併開啟基本資料及需要的分頁。</p>
+      <p>③ 按右邊的「立即同步」。會逐頁讀取目前篩選結果，請暫勿切換列表。</p><p>可補：證書、員工足跡與體溫、個人化時間、TOCC。</p>
+    </div>
+    <a id="renbao-sync-large-trigger" class="renbao-big-sync" href="#sync-install" onclick="document.getElementById('sync-install').open=true">
+      <span class="renbao-big-sync-icon">↻</span><strong>立即同步</strong>
+    </a>
+  </div>
+</section>
+<details id="sync-install" class="panel" open>
+  <summary>初次使用：安裝同步助手</summary>
+  <ol>
+    <li><a class="btn primary" href="{{ url_for('renbao_extension') }}">下載同步助手 ZIP</a>　下載後按右鍵，選「解壓縮全部」。</li>
+    <li>在網址列輸入 <code>edge://extensions</code> 或 <code>chrome://extensions</code>，開啟「開發人員模式」。</li>
+    <li>按「載入解壓縮」，選取剛才解壓縮的資料夾，再重新整理兩個系統。</li>
+  </ol>
+</details>
+<details class="panel">
+  <summary>管理員設定</summary>
+  <ol>
+    <li>在使用者電腦的瀏覽器安裝上方套件。請保留解壓縮的資料夾。</li>
+    <li>按工具列的「i照護仁寶同步助手」，將 i 照護網址設為 <code>{{ request.host_url.rstrip('/') }}</code>，儲存設定。</li>
+    <li>需要自動同步時，勾選自動同步並設定間隔。請先確認來源機構和目的端正確。</li>
+    <li>更新時將新版解壓縮至原資料夾，於擴充功能頁按「重新載入」，並重新整理兩個系統。</li>
+  </ol>
+</details>
+{% if latest_sync %}
+<section class="panel sync-history"><div class="panel-head"><h2>最近一次同步</h2><span class="sync-result-total">新增 {{ latest_sync.created_count }}　更新 {{ latest_sync.updated_count }}　失敗 {{ latest_sync.error_count }}</span></div><p>{{ (latest_sync.finished_at + local_offset).strftime('%Y-%m-%d %H:%M') if latest_sync.finished_at else '處理中' }}</p></section>
+{% endif %}
+{% endblock %}

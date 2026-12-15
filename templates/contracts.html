@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block page_title %}合約管理{% endblock %}
+{% block content %}
+<div class="tabs detail-tabs"><a class="active">個案合約</a></div>
+<div class="contract-page">
+  <form class="contract-filters" method="get">
+    <label>個案服務類別<span class="readonly-value">居家服務</span></label>
+    <label>個案姓名<input name="name" value="{{ request.args.get('name','') }}"></label>
+    <label>負責人<input name="principal" value="{{ request.args.get('principal','') }}"></label>
+    <label>服務狀態<select name="status"><option value="">全部</option>{% for value in ['服務中','暫停','結案'] %}<option {{ 'selected' if request.args.get('status')==value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label>開始日期（起）<input type="date" name="start_from" value="{{ request.args.get('start_from','') }}"></label>
+    <label>開始日期（迄）<input type="date" name="start_to" value="{{ request.args.get('start_to','') }}"></label>
+    <label>結束日期（起）<input type="date" name="end_from" value="{{ request.args.get('end_from','') }}"></label>
+    <label>結束日期（迄）<input type="date" name="end_to" value="{{ request.args.get('end_to','') }}"></label>
+    <div><button class="btn">查詢</button><a class="btn ghost" href="{{ url_for('contracts') }}">清除</a></div>
+  </form>
+  <div class="contract-toolbar"><button class="btn ghost" type="button" data-expand-all="contract-client">全部展開</button><button class="btn ghost" type="button" data-collapse-all="contract-client">全部收合</button></div>
+  {% set row=edit_row %}
+  <form id="contract-editor" class="visit-edit-form" method="post" enctype="multipart/form-data" {{ '' if row or request.args.get('client_id') else 'hidden' }}>
+    <input type="hidden" name="item_id" value="{{ row.id if row else '' }}"><div class="edit-fields">
+      <label>個案<select name="client_id" required>{% for client in clients %}<option value="{{ client.id }}" {{ 'selected' if (row and row.client_id==client.id) or request.args.get('client_id')==client.id|string }}>{{ client.case_no }}｜{{ client.name }}</option>{% endfor %}</select></label>
+      <label>合約編號<input name="contract_no" required value="{{ row.contract_no if row else '' }}"></label>
+      <label>開始日期<input type="date" name="start_date" value="{{ row.start_date if row else today }}"></label>
+      <label>結束日期<input type="date" name="end_date" value="{{ row.end_date if row and row.end_date else '' }}"></label>
+      <label>狀態<select name="status">{% for value in ['有效','到期','終止'] %}<option {{ 'selected' if row and row.status==value }}>{{ value }}</option>{% endfor %}</select></label><label>合約附件<input type="file" name="attachment" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+      <label class="span-2">備註<textarea name="notes">{{ row.notes if row else '' }}</textarea></label><button class="btn gold">儲存</button>
+    </div>
+  </form>
+  <div class="luna-table-wrap"><table class="contract-table"><thead><tr><th></th><th>個案姓名</th><th>合約服務類別</th><th>服務狀態</th><th>上傳合約狀態</th><th>負責人</th><th>新增</th></tr></thead><tbody>
+    {% for client in clients %}<tr><td><button class="contract-toggle" type="button" data-toggle-target="contract-client-{{ client.id }}">＋</button></td><td><a href="{{ url_for('client_detail',item_id=client.id) }}">{{ client.name }}</a></td><td>{{ client.profile.category if client.profile else '居服' }}</td><td>{{ client.status }}</td><td>{{ '已上傳' if client.id in clients_with_attachments else '未上傳' }}</td><td>{{ client.profile.contact_name if client.profile else '' }}</td><td><a class="btn sm info" href="{{ url_for('contracts',client_id=client.id) }}#contract-editor">新增</a></td></tr>
+    <tr id="contract-client-{{ client.id }}" class="contract-client" hidden><td colspan="7">{% for contract in contracts_by_client[client.id] %}<div class="contract-record"><strong>{{ contract.contract_no }}</strong><span>{{ contract.start_date }} ～ {{ contract.end_date or '無期限' }}</span><span>{{ contract.status }}</span>{% if attachments.get(contract.id) %}<a class="btn sm ghost" href="{{ url_for('entity_document_download',item_id=attachments[contract.id].id) }}">下載合約</a>{% endif %}<a class="btn sm" href="{{ url_for('contracts',edit=contract.id) }}#contract-editor">編輯</a><form method="post" action="{{ url_for('managed_delete',module='contract',item_id=contract.id) }}" onsubmit="return confirm('確定刪除此合約？')"><button class="btn sm danger">刪除</button></form></div>{% else %}尚無合約{% endfor %}</td></tr>
+    {% else %}<tr><td colspan="7">尚無個案</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

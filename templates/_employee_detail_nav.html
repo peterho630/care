@@ -1,0 +1,6 @@
+<nav class="tabs detail-tabs employee-detail-tabs {{ 'detail-new' if active_tab in ['certificate','health','tocc-record','footprint','audit'] else 'detail-classic' }}" aria-label="員工資料分頁">
+  {% for key, label in [('basic','基本資料'),('schedule','居服班表'),('feedback','滿意度回饋'),('certificate','證書'),('performance-review','照服員考核表單'),('payroll','薪資設定'),('health','生理量測'),('tocc-record','TOCC紀錄'),('footprint','足跡紀錄'),('audit','異動紀錄')] %}
+    {% set target = url_for('employee_documents',item_id=employee.id,kind=key) if key in ['performance-review','tocc-record','footprint'] else url_for('employee_detail',item_id=employee.id,tab=key) %}
+    <a href="{{ target }}" class="{{ 'active' if active_tab==key }}" {{ 'aria-current=page' if active_tab==key }}>{{ label }}</a>
+  {% endfor %}
+</nav>

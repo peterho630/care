@@ -1,0 +1,8 @@
+{% set titles = ['修改者','時間','操作行為'] + (['對象'] if show_target else []) + ['欄位','新值','舊值'] %}
+<div class="luna-table-wrap"><table class="detail-filter"><thead><tr>
+{% for label in titles %}<th>{{ label }}<input aria-label="篩選{{ label }}" data-table-filter-column="{{ loop.index0 }}"></th>{% endfor %}
+</tr></thead><tbody>
+{% for row,field,new,old in history %}
+<tr><td>{{ row.actor }}</td><td>{{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ row.action }}</td>{% if show_target %}<td>{{ row.target }}</td>{% endif %}<td>{{ field }}</td><td>{{ new }}</td><td>{{ old }}</td></tr>
+{% else %}<tr><td colspan="{{ titles|length }}">尚無異動紀錄</td></tr>{% endfor %}
+</tbody></table></div>

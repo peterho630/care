@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="tabs">
+  {% for tab in tabs %}<span>{{ tab }}</span>{% endfor %}
+</div>
+<section class="panel">
+  <div class="panel-head"><div class="actions">
+    {% if module=='visit' %}<a class="btn ghost" href="{{ url_for('visit_records_xlsx') }}">匯出 Excel</a><a class="btn ghost" href="{{ url_for('visit_records_csv') }}">CSV</a><form method="post" action="{{ url_for('visit_bulk_review') }}"><input type="hidden" name="reviewed" value="1"><button class="btn">一鍵核閱全部</button></form><form method="post" action="{{ url_for('visit_bulk_review') }}"><input type="hidden" name="reviewed" value="0"><button class="btn ghost">取消全部核閱</button></form>{% endif %}
+    {% if module=='form' %}<a class="btn ghost" href="{{ url_for('forms_xlsx') }}">區間匯出 Excel</a><a class="btn ghost" href="{{ url_for('forms_csv') }}">CSV</a>{% endif %}
+    {% if module=='calendar' %}<a class="btn ghost" href="{{ url_for('calendar_xlsx') }}">匯出行事曆 Excel</a><a class="btn ghost" href="{{ url_for('calendar_csv') }}">CSV</a>{% endif %}
+    {% if module=='attendance' %}<a class="btn ghost" href="{{ url_for('attendance_xlsx') }}">匯出 Excel</a><a class="btn ghost" href="{{ url_for('attendance_csv') }}">CSV</a>{% endif %}
+    {% if module=='health' %}<a class="btn ghost" href="{{ url_for('health_xlsx',record_type=request.view_args.record_type) }}">匯出 Excel</a><a class="btn ghost" href="{{ url_for('health_csv',record_type=request.view_args.record_type) }}">CSV</a>{% endif %}
+  </div></div>
+  <details class="create-box">
+    <summary class="btn">+ 新增</summary>
+    <form class="form-grid module-form" method="post">
+      {% for field in fields %}
+        <label class="{{ 'wide' if field.type == 'textarea' }}">{{ field.label }}{{ '*' if field.required else '' }}
+          {% if field.type == 'textarea' %}
+            <textarea name="{{ field.name }}" {{ 'required' if field.required }}></textarea>
+          {% elif field.type == 'checkbox' %}
+            <input type="checkbox" name="{{ field.name }}">
+          {% elif field.choices %}
+            <select name="{{ field.name }}" {{ 'required' if field.required }}><option value="">請選擇</option>{% for value, label in field.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+          {% elif field.options %}
+            <select name="{{ field.name }}" {{ 'required' if field.required }}>{% for option in field.options %}<option>{{ option }}</option>{% endfor %}</select>
+          {% else %}
+            <input type="{{ field.type or 'text' }}" name="{{ field.name }}" {{ 'required' if field.required }}>
+          {% endif %}
+        </label>
+      {% endfor %}
+      <div class="wide form-actions"><button class="btn" type="submit">儲存</button></div>
+    </form>
+  </details>
+</section>
+<section class="panel table-scroll">
+  <table>
+    <thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}<th>功能</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>{% for value in row.values %}<td>{{ value }}</td>{% endfor %}<td class="actions">{% if module=='visit' %}<form method="post" action="{{ url_for('visit_copy',item_id=row.id) }}"><button class="btn sm">複製</button></form>{% elif module=='form' %}<form method="post" action="{{ url_for('form_copy',item_id=row.id) }}"><button class="btn sm">複製</button></form>{% elif module=='interview' %}<form method="post" action="{{ url_for('interview_convert',item_id=row.id) }}"><button class="btn sm">轉入員工</button></form>{% endif %}<form method="post" action="{{ url_for('managed_delete', module=module, item_id=row.id) }}" onsubmit="return confirm('確定刪除？')"><button class="btn sm danger">刪除</button></form></td></tr>
+      {% else %}
+        <tr><td colspan="{{ headers|length + 1 }}">尚無資料</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

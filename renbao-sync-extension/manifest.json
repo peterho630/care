@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "i照護仁寶同步助手",
+  "description": "登入仁寶後，自動將個案與員工列表同步到 i 照護。",
+  "version": "0.5.0",
+  "permissions": ["alarms", "storage", "tabs"],
+  "host_permissions": [
+    "https://luna.compal-health.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "http://localhost/*",
+    "https://care.example.invalid/*"
+  ],
+  "background": {"service_worker": "service-worker.js"},
+  "action": {
+    "default_title": "i照護仁寶同步助手",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://luna.compal-health.com/*",
+        "http://127.0.0.1/*",
+        "http://localhost/*",
+        "http://localhost/*",
+        "https://care.example.invalid/*"
+      ],
+      "js": ["content-script.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

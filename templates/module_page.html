@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_subtitle %}依正式 Luna 後台選單建立的功能入口{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head"><h2>{{ title }}</h2><span class="tag">{{ status }}</span></div>
+  <p>{{ description }}</p>
+  <div class="module-grid">
+    {% for card in cards %}
+      <article class="panel module-card"><h3>{{ card.title }}</h3><p>{{ card.text }}</p></article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

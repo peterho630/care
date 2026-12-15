@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block page_title %}{{ '居家服務 - 個案' if entity_type=='client' else '員工' }} {{ entity.name }}{% endblock %}
+{% block content %}
+{% set is_client=entity_type=='client' %}
+{% if is_client %}
+  {% set client=entity %}{% set active_section='tocc-record' %}{% include '_client_detail_nav.html' %}
+{% else %}
+  {% set employee=entity %}{% set active_tab='tocc-record' %}{% include '_employee_detail_nav.html' %}
+  <button type="button" class="btn info" onclick="document.getElementById('questionnaire').showModal()">新增TOCC紀錄</button>
+{% endif %}
+<a class="btn primary" href="{{ url_for(request.endpoint, **dict(request.view_args, **dict(request.args,export='xlsx'))) }}">Excel列印</a>
+<form id="tocc-filter" method="get"><button hidden>篩選</button></form>
+<div class="table-scroll">
+  <table class="tocc-table" data-paged>
+    <thead><tr>{% for key,label in columns %}
+      <th><a title="{{ label }}" href="{{ url_for(request.endpoint, **dict(request.view_args, **dict(request.args,sort=key,dir='desc' if request.args.get('sort')==key and request.args.get('dir')!='desc' else 'asc'))) }}">{{ label }}</a>
+        <input aria-label="篩選{{ label }}" placeholder="{{ '輸入日期' if key in ['recorded_on','schedule_date','survey_date'] else '輸入文字' }}" form="tocc-filter" name="{{ key }}" value="{{ request.args.get(key,'') }}" onchange="this.form.submit()">
+      </th>
+    {% endfor %}<th>編輯</th></tr></thead>
+    <tbody>{% for row,values in prepared %}<tr>
+      {% for key,label in columns %}<td>{{ values.get(key,'') }}</td>{% endfor %}
+      <td><a href="?edit={{ row.id }}">編輯</a>
+        {% if row.attachment_data %}<a href="{{ url_for('entity_document_download',item_id=row.id) }}">附件</a>{% endif %}
+        <form method="post" action="{{ url_for('entity_document_delete',item_id=row.id) }}" onsubmit="return confirm('確定刪除此紀錄？')"><button class="btn danger sm">刪除</button></form>
+      </td></tr>
+    {% else %}<tr><td colspan="{{ columns|length+1 }}">查無TOCC紀錄</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+<dialog id="questionnaire">
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="questionnaire" value="1">
+    {% if edit_row %}<input type="hidden" name="document_id" value="{{ edit_row.id }}">{% endif %}
+    <div class="panel-head"><h2>{{ '編輯' if edit_row else '新增' }}TOCC紀錄</h2>
+    {% if has_previous and not edit_row %}<a class="btn info" href="?copy=1&amp;new={{ request.args.get('new',today) }}">帶入上次紀錄</a>{% endif %}</div>
+    <label>填表日期<input type="date" name="recorded_on" required value="{{ edit_row.recorded_on if edit_row else request.args.get('new',today) }}"></label>
+    {% for key,label,kind in fields %}
+      {% set value=payload.fields.get('vaccination_answer',payload.fields.get(key,'')) if key=='vaccination' else payload.fields.get(key,'') %}
+      {% if key in options %}
+        {% set radio=key in ['exposure','previous_symptoms','previous_contact'] %}
+        {% set parts=value.split('、') %}
+        <fieldset><legend>{{ label }}{{ '（必填）' if radio }}</legend>
+          {% for choice in options[key] %}
+          <label><input type="{{ 'radio' if radio else 'checkbox' }}" name="{{ key }}" value="{{ choice }}" {{ 'checked' if choice in parts }} {{ 'required' if radio }}>{{ choice }}</label>
+          {% endfor %}
+          {% if not radio %}<input name="{{ key }}" aria-label="{{ label }}補充" placeholder="補充說明" value="{{ parts|reject('in',options[key])|join('、') }}">{% endif %}
+          {% if key=='vaccination' %}
+          <input type="hidden" name="doses_present" value="1">
+          {% for i in range(1,6) %}
+            <div class="vaccine-dose">
+              <strong>第{{ '一二三四五'[i-1] }}劑：</strong>
+              <label><input type="checkbox" name="dose_refused_{{ i }}" {{ 'checked' if payload.fields.get('dose_refused_'~i) }}>拒絕接種</label>
+              <input type="date" aria-label="第{{ i }}劑接種日期" name="dose_date_{{ i }}" value="{{ payload.fields.get('dose_date_'~i,'') }}">
+              <input placeholder="疫苗廠牌" aria-label="第{{ i }}劑疫苗廠牌" name="dose_brand_{{ i }}" value="{{ payload.fields.get('dose_brand_'~i,'') }}">
+            </div>
+          {% endfor %}{% endif %}
+        </fieldset>
+      {% elif key not in ['contact_date','temperature'] or value %}
+        <label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ (request.args.get('new',today) if request.args.get('copy') else value or request.args.get('new',today)) if key=='survey_date' else value }}" {{ 'step=any' if kind=='number' }}></label>
+      {% endif %}
+    {% endfor %}
+    <label>{{ '六' if is_client else '九' }}、備註<textarea name="content">{{ payload.notes }}</textarea></label>
+    <label>附件<input type="file" name="attachment"></label>
+    <footer><button class="btn primary">儲存</button><a href="{{ request.path }}" class="btn ghost">取消</a></footer>
+  </form>
+</dialog>
+<script>
+  const questionnaire = document.getElementById('questionnaire');
+  questionnaire.querySelectorAll('input[type=checkbox]:not(.vaccine-dose input)').forEach(box => {
+    box.onchange = () => {
+      if (!box.checked) return;
+      box.closest('fieldset').querySelectorAll('input[type=checkbox]').forEach(other => {
+        if (other !== box && (other.value === '無' || box.value === '無')) other.checked = false;
+      });
+    };
+  });
+  {% if edit_row or request.args.get('copy') or request.args.get('new') %}questionnaire.showModal();{% endif %}
+</script>
+{% endblock %}

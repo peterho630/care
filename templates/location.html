@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>地理位置管理｜i 照護</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='vendor/leaflet/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/location.css') }}">
+</head>
+<body class="location-window">
+  {% set supervisor_options=client_supervisors if supervisor_mode == 'client' else employee_supervisors %}
+  <main class="location-shell">
+    <header class="location-window-title"><h1>地理位置管理</h1></header>
+
+    <section class="location-filter-panel" aria-label="地圖顯示與督導篩選">
+      <div class="location-layer-switches">
+        <label><input type="checkbox" checked data-location-layer="employee" data-map-layer="employee"><span class="switch-track"></span><strong>居服員位置</strong><i class="map-pin employee"></i></label>
+        <label><input type="checkbox" checked data-location-layer="client" data-map-layer="client"><span class="switch-track"></span><strong>當日服務個案</strong><i class="map-pin client"></i></label>
+        <label><input type="checkbox" checked data-location-layer="service" data-map-layer="service"><span class="switch-track"></span><strong>服務據點</strong><i class="map-pin service"></i></label>
+        <label><input type="checkbox" checked data-location-layer="unfinished" data-map-layer="unfinished"><span class="switch-track"></span><strong>當日未完成班表</strong><i class="map-pin unfinished"></i></label>
+      </div>
+      <form class="location-supervisor-filter" method="get">
+        <input type="hidden" name="date" value="{{ selected_date }}">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        <div class="supervisor-modes">
+          <label><input type="radio" name="supervisor_mode" value="client" {{ 'checked' if supervisor_mode == 'client' }} onchange="this.form.submit()">以個案督導過濾</label>
+          <label><input type="radio" name="supervisor_mode" value="employee" {{ 'checked' if supervisor_mode == 'employee' }} onchange="this.form.submit()">以居服員督導過濾</label>
+        </div>
+        <div class="supervisor-chip-picker" aria-label="督導篩選">
+          <div class="supervisor-chips">
+            {% for value in supervisor_options %}<label><input type="checkbox" name="supervisor" value="{{ value }}" {{ 'checked' if not selected_supervisors or value in selected_supervisors }} onchange="this.form.submit()"><span>{{ value }} <b aria-hidden="true">×</b></span></label>{% endfor %}
+          </div>
+          <span class="picker-clear" aria-hidden="true">×</span><span class="picker-arrow" aria-hidden="true">⌄</span>
+        </div>
+      </form>
+    </section>
+
+    <section class="location-workspace">
+      <aside class="location-side-list" aria-label="定位資料清單">
+        <form class="location-search" method="get">
+          <input type="hidden" name="date" value="{{ selected_date }}">
+          <input type="hidden" name="supervisor_mode" value="{{ supervisor_mode }}">
+          {% for value in selected_supervisors %}<input type="hidden" name="supervisor" value="{{ value }}">{% endfor %}
+          <input type="search" name="q" value="{{ q }}" placeholder="搜尋" aria-label="搜尋個案、員工、編號或地址">
+        </form>
+        <section data-location-kind="unfinished"><h2>當日未完成班表</h2>{% for row in unfinished %}<a href="{{ url_for('schedule_form', item_id=row.id) }}" target="_blank" rel="noopener"><strong>{{ row.client.name }}</strong><span>{{ row.start_time.strftime('%H:%M') }} - {{ row.end_time.strftime('%H:%M') }}</span></a>{% else %}<p>本日沒有未完成班表。</p>{% endfor %}</section>
+        <section data-location-kind="employee"><h2>居服員位置</h2>{% for profile in employee_profiles %}<a href="{{ url_for('employee_detail', item_id=profile.employee_id) }}" target="_blank" rel="noopener"><strong>{{ profile.employee.name }}</strong><span>{{ profile.employee.code }}</span></a>{% else %}<p>目前沒有員工定位資料。</p>{% endfor %}</section>
+        <section data-location-kind="client"><h2>當日服務個案</h2>{% for client in service_clients %}<a href="{{ url_for('client_detail', item_id=client.id) }}" target="_blank" rel="noopener"><strong>{{ client.name }}</strong><span>{{ client.case_no }}</span></a>{% else %}<p>本日沒有服務個案。</p>{% endfor %}</section>
+        <section data-location-kind="service"><h2>服務據點</h2><a href="{{ url_for('settings') }}" target="_blank" rel="noopener"><strong>{{ institution.name if institution else '服務機構' }}</strong></a></section>
+      </aside>
+
+      <section class="location-map" aria-label="服務地圖" data-location-map>
+        <script type="application/json" data-location-points>{{ points|tojson }}</script>
+        <div class="map-empty" data-map-empty {{ 'hidden' if points }}><strong>目前沒有可顯示的座標</strong><span>可在個案或員工基本資料中設定緯度與經度。</span></div>
+      </section>
+    </section>
+
+    <footer class="location-statistics"><strong>數據統計</strong><span>今日預計服務班數： <b>{{ schedules|length }}</b></span><span>今日已完成個案： <b>{{ completed|map(attribute='client_id')|unique|list|length }}</b></span></footer>
+  </main>
+  <script src="{{ url_for('static',filename='vendor/leaflet/leaflet.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/care.js') }}"></script>
+</body>
+</html>

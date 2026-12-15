@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block page_title %}總班表{% endblock %}
+{% block page_heading %}{% endblock %}
+{% block content %}
+{% set weekdays=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'] %}
+<div class="shift-page">
+  <div class="shift-week-toolbar">
+    <strong>{{ week_start.strftime('%-m/%-d') if false else week_start.month ~ '/' ~ week_start.day }} - {{ week_end.month }}/{{ week_end.day }}, {{ week_end.year }}</strong>
+    <label class="luna-check"><input type="checkbox" checked data-toggle-pending>顯示等待處理班表</label>
+    <label class="luna-check"><input type="checkbox" checked data-toggle-stats>顯示統計資料表格</label>
+    <button class="btn ghost shift-settings-button" type="button" data-toggle-target="shift-settings">查看設定⌄</button>
+    <a class="btn ghost shift-calendar-button" href="{{ url_for('schedule_form') }}" aria-label="新增排班" title="新增排班">▦</a>
+    <nav><a class="btn ghost" href="{{ url_for('schedules', week=previous_week) }}">&lt;</a><a class="btn ghost" href="{{ url_for('schedules', week=today) }}">今天</a><a class="btn ghost" href="{{ url_for('schedules', week=next_week) }}">&gt;</a></nav>
+  </div>
+
+  <form class="shift-filters" method="get">
+    <input type="hidden" name="week" value="{{ week_start }}">
+    <strong>篩選條件</strong>
+    <label>個案督導：<select name="client_supervisor"><option value="">選擇個案督導</option>{% for value in client_supervisors %}<option {{ 'selected' if request.args.get('client_supervisor') == value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label>員工督導：<select name="employee_supervisor"><option value="">選擇員工督導</option>{% for value in supervisors %}<option {{ 'selected' if request.args.get('employee_supervisor') == value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label>員工分類：<select name="category"><option value="">選擇員工分類</option>{% for value in categories %}<option {{ 'selected' if request.args.get('category') == value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label>居服員性別：<select name="gender"><option value="">選擇性別</option><option value="男性" {{ 'selected' if request.args.get('gender') in ['男','男性'] }}>男性</option><option value="女性" {{ 'selected' if request.args.get('gender') in ['女','女性'] }}>女性</option></select></label>
+    <label>居服員：<select name="employee_id"><option value="">選擇居服員</option>{% for employee in employees %}<option value="{{ employee.id }}" {{ 'selected' if request.args.get('employee_id') == employee.id|string }}>{{ employee.name }}</option>{% endfor %}</select></label>
+    <label>個案：<select name="client_id"><option value="">選擇個案</option>{% for client in clients %}<option value="{{ client.id }}" {{ 'selected' if request.args.get('client_id') == client.id|string }}>{{ client.name }}</option>{% endfor %}</select></label>
+    <label>個案縣市：<select name="city"><option value="">選擇個案縣市</option>{% for value in cities %}<option {{ 'selected' if request.args.get('city') == value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label>個案鄉鎮區：<select name="district"><option value="">選擇個案鄉鎮區</option>{% for value in districts %}<option {{ 'selected' if request.args.get('district') == value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label>碼別：<select name="service_code"><option value="">篩選碼別</option>{% for item in items %}<option value="{{ item.code }}" {{ 'selected' if request.args.get('service_code') == item.code }}>{{ item.code }} {{ item.name }}</option>{% endfor %}</select></label>
+    <label class="shift-status-filter">排班狀態：<select name="status"><option value="">選擇排班狀態</option>{% for value in ['尚未執行','已簽到','已簽退','案主請假','請假申請中','居服員請假無代','居服員請假有代','服務未遇'] %}<option {{ 'selected' if request.args.get('status') == value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label>其他篩選：<select name="other_filter"><option value="">篩選</option>{% for value in ['案主未簽名','居服員未簽名','未填寫個案身心狀態或服務執行概況','缺服務紀錄'] %}<option {{ 'selected' if request.args.get('other_filter') == value }}>{{ value }}</option>{% endfor %}</select></label>
+    <div class="shift-filter-actions"><button class="btn">套用篩選</button><a class="btn ghost" href="{{ url_for('schedules', week=week_start) }}">清除篩選</a></div>
+  </form>
+
+  <div class="shift-tools">
+    <a class="btn primary" href="{{ url_for('schedules_xlsx', **request.args.to_dict()) }}">Excel列印</a>
+    <button class="btn danger" type="button" data-toggle-target="batch-delete">批次刪除單日全部班表</button>
+    <button class="btn gold" type="button" data-toggle-target="batch-leave">批次執行單日案主請假</button>
+  </div>
+  <div id="shift-settings" class="luna-inline-drawer" hidden>班表以星期日至星期六呈現；完成工時／排定工時／每週最大工時會依篩選條件即時計算。</div>
+  <form id="batch-delete" class="luna-inline-drawer" method="post" action="{{ url_for('schedules_batch') }}" hidden><input type="hidden" name="return_to" value="{{ url_for('schedules', week=week_start) }}"><label>日期<input type="date" name="service_date" required></label><label>個案（可不指定）<select name="client_id"><option value="">全部個案</option>{% for client in clients %}<option value="{{ client.id }}">{{ client.name }}</option>{% endfor %}</select></label><label>居服員（可不指定）<select name="employee_id"><option value="">全部居服員</option>{% for employee in employees %}<option value="{{ employee.id }}">{{ employee.name }}</option>{% endfor %}</select></label><label class="luna-check batch-delete-all-confirm"><input type="checkbox" name="confirm_all" value="1">若個案與居服員皆未指定，我了解將刪除該日全部班表</label><button class="btn danger" name="action" value="delete" onclick="return confirm('確定刪除所選日期與人員範圍內的班表？此操作無法復原。')">確認刪除</button></form>
+  <form id="batch-leave" class="luna-inline-drawer" method="post" action="{{ url_for('schedules_batch') }}" hidden><input type="hidden" name="return_to" value="{{ url_for('schedules', week=week_start) }}"><input type="date" name="service_date" required><select name="client_id" required><option value="">指定個案</option>{% for client in clients %}<option value="{{ client.id }}">{{ client.name }}</option>{% endfor %}</select><button class="btn gold" name="action" value="client_leave">確認執行</button></form>
+
+  <div class="shift-table-wrap">
+    <table class="shift-stat-table" data-shift-stats>
+      <thead><tr><th>服務統計</th>{% for day in week_days %}<th>{{ weekdays[loop.index0] }}<br>{{ day.day }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr><th>{{ '%.2f'|format(daily_stats|sum(attribute='hours')) }}小時</th>{% for stat in daily_stats %}<td>{{ '%.2f'|format(stat.hours) }}</td>{% endfor %}</tr>
+        <tr><th>當日服務人數</th>{% for stat in daily_stats %}<td>{{ stat.clients }}</td>{% endfor %}</tr>
+        <tr><th>當日服務人次</th>{% for stat in daily_stats %}<td>{{ stat.services }}</td>{% endfor %}</tr>
+        <tr><th>當日服務居服員人數</th>{% for stat in daily_stats %}<td>{{ stat.employees }}</td>{% endfor %}</tr>
+      </tbody>
+    </table>
+    <table class="shift-grid-table">
+      <thead><tr><th>員工<br><small>◉ 完成工時/排定工時/最大工時</small></th>{% for day in week_days %}<th>{{ weekdays[loop.index0] }}<br>{{ day.day }}{% for title in day_events.get(day, []) %}<em>{{ title }}</em>{% endfor %}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% if pending_grouped %}<tr class="shift-pending-row" data-pending-row><th>等待處理</th>{% for day in week_days %}<td>{% for row in pending_grouped.get(day, []) %}<article class="shift-card status-{{ row.status }}"><a href="{{ url_for('schedule_form', item_id=row.id, return_to=url_for('schedules', week=week_start)) }}"><strong>{{ row.client.name }}</strong><div class="shift-card-body"><span>{{ row.start_time.strftime('%H:%M') }}-{{ row.end_time.strftime('%H:%M') }}&nbsp; ({{ row.duration_label }})</span><small>{{ '週期排班' if row.occurrence else '單次排班' }}</small><em>{{ '請假 (無代)' if row.status == '居服員請假無代' else row.status }}</em></div></a></article>{% endfor %}</td>{% endfor %}</tr>{% endif %}
+        {% if not visible_employees %}<tr><td class="empty-result" colspan="8">此週尚無班表，請使用「＋」新增排班。</td></tr>{% endif %}
+        {% for employee in visible_employees %}<tr><th><a href="{{ url_for('employee_detail', item_id=employee.id, tab='schedule') }}#schedule">{{ employee.name }}</a><small>◉ {{ '%.1f'|format(employee_stats[employee.id].completed) }} / {{ '%.1f'|format(employee_stats[employee.id].scheduled) }} / {{ employee_stats[employee.id].maximum }}</small></th>{% for day in week_days %}<td class="{{ 'shift-today' if day == today }} {{ 'shift-holiday' if day_events.get(day) }}">{% for row in grouped.get((employee.id, day), []) %}<article class="shift-card {{ 'shift-card-recurring' if row.occurrence else 'shift-card-single' }} {{ 'shift-card-overnight' if row.end_time <= row.start_time }} status-{{ row.status }}"><a href="{{ url_for('schedule_form', item_id=row.id, return_to=url_for('schedules', week=week_start)) }}"><strong>{{ row.client.name }}{% if row.overtime_type == '國定假日' %}<b>國</b>{% endif %}</strong><div class="shift-card-body"><span>{{ row.start_time.strftime('%H:%M') }}-{{ row.end_time.strftime('%H:%M') }}&nbsp; ({{ row.duration_label }})</span><small>{{ '週期排班' if row.occurrence else '單次排班' }}</small>{% if row.status != '尚未執行' %}<em>{{ row.status }}</em>{% endif %}</div></a></article>{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+      </tbody>
+    </table>
+    <table class="shift-employee-stat-table" data-shift-employee-stats>
+      <thead><tr><th>員工統計</th><th>完成工時</th><th>排定工時</th><th>每週最大工時</th><th>達成率</th><th>服務個案數</th></tr></thead>
+      <tbody>{% for employee in visible_employees %}{% set stat=employee_stats[employee.id] %}<tr><th><a href="{{ url_for('employee_detail', item_id=employee.id, tab='schedule') }}#schedule">{{ employee.name }}</a></th><td>{{ '%.1f'|format(stat.completed) }}</td><td>{{ '%.1f'|format(stat.scheduled) }}</td><td>{{ stat.maximum }}</td><td>{{ ((stat.completed/stat.scheduled*100) if stat.scheduled else 0)|round(1) }}%</td><td>{{ stat.clients if stat.clients is defined else '—' }}</td></tr>{% else %}<tr><td colspan="6" class="empty-result">目前篩選條件沒有員工統計</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% if page_count > 1 %}<nav class="shift-pagination" aria-label="總班表分頁"><span>每頁 10 筆</span>{% for page_number, page_url in pagination_links %}<a class="{{ 'active' if page_number == current_page }}" href="{{ page_url }}">{{ page_number }}</a>{% endfor %}</nav>{% endif %}
+</div>
+{% endblock %}

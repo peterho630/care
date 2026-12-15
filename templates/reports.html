@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% block page_title %}報表{% endblock %}
+{% block content %}
+<nav class="tabs report-tabs"><a class="active" href="{{ url_for('reports') }}">居服</a></nav>
+<section class="report-sheet">
+  <h2 id="report-name">個案總表</h2>
+  <form method="post" id="report-request">
+    <div class="report-inputs">
+      <label>報表類型<select name="report_type" id="report-type">
+        {% for name in report_types %}<option {{ 'selected' if name==request.args.get('report_type') }}>{{ name }}</option>{% endfor %}
+      </select></label>
+      <label data-modes="month year years">年份<select name="year" data-report-year>{% for y in range(today.year+2,1999,-1) %}<option {{ 'selected' if y==today.year }}>{{ y }}</option>{% endfor %}</select></label>
+      <label data-modes="month">月份<select name="year_month" data-report-month>{% for m in range(1,13) %}<option value="{{ today.year }}-{{ '%02d'|format(m) }}" {{ 'selected' if m==today.month }}>{{ m }}</option>{% endfor %}</select></label>
+      <label data-modes="years">結束年份<input name="end_year" type="number" min="2000" max="2100" value="{{ today.year }}" required></label>
+      <label data-modes="dates"><span id="start-label">起始日期</span><input type="date" name="from" value="{{ today.replace(day=1) }}" required></label>
+      <label data-modes="dates"><span id="end-label">結束日期</span><input type="date" name="through" value="{{ today.replace(day=last_day) }}" required></label>
+      <label data-modes="months">起始月份<input type="month" name="first_month" value="{{ today.strftime('%Y-%m') }}" required></label>
+      <label data-modes="months">結束月份<input type="month" name="last_month" value="{{ today.strftime('%Y-%m') }}" required></label>
+      <label data-field="summary">個案服務開始時間<input type="date" name="service_start"></label>
+      <label data-field="summary">個案服務結束時間<input type="date" name="service_end"></label>
+      <label data-field="cycle">週期類型<select name="cycle"><option>週年制</option><option>曆年制</option></select></label>
+      <label data-field="reference_day">特休基準日*<input name="reference_day" type="date" required></label>
+      {% for key,label,options in [('category','個案分類',categories),('supervisor','個案主責督導',supervisors),('deputy','個案副督導',supervisors),('worker_supervisor','居服員主責督導',supervisors),('worker_deputy','居服員副督導',supervisors),('worker_category','員工分類',worker_categories),('employee_status','員工在職狀態',['在職','離職'])] %}
+        <label data-field="{{ key }}">{{ label }}<select name="{{ key }}"><option value="">全部</option>{% for opt in options %}<option>{{ opt }}</option>{% endfor %}</select></label>
+      {% endfor %}
+      {% for key,label,people in [('visit_worker','督導員',employees),('client_id','個案',clients),('employee_id','員工',employees)] %}
+        <label data-field="{{ key }}">{{ label }}<select name="{{ key }}"><option value="">全部</option>{% for p in people if key!='visit_worker' or '督導' in p.role %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+      {% endfor %}
+      <label data-field="id_no">個案身分證字號<input name="id_no"></label>
+      <label data-field="exclude">要排除的個案身分證字號<input name="exclude"></label>
+      <label data-field="overtime">含加班時數<select name="overtime"><option>是</option><option>否</option></select></label>
+      <label data-field="hire_year">到職年份*<select name="hire_year" required>{% for yr in range(today.year,1949,-1) %}<option>{{ yr }}</option>{% endfor %}</select></label>
+      <label data-field="vaccine">疫苗種類<select name="vaccine"><option value="">全部</option><option value="covid">COVID疫苗</option><option value="flu">流感疫苗</option><option value="pcv">肺炎鏈球菌疫苗</option></select></label>
+    </div>
+    <div class="report-checks" data-field="salary_type">
+      {% for choice in ['','時薪制','月薪制'] %}<label><input type="radio" name="salary_type" value="{{ choice }}" {{ 'checked' if not choice }}>{{ choice or '全部' }}</label>{% endfor %}
+    </div>
+    <div class="report-checks" data-field="salary_pages">
+      <input type="hidden" name="select_salary_pages" value="1">
+      {% for key,title in [('daily','每日明細'),('leave','請假明細'),('total','明細總計')] %}<label><input type="checkbox" name="salary_pages" value="{{ key }}" checked>{{ title }}</label>{% endfor %}
+    </div>
+    <div class="report-checks" data-field="summary">
+      <input type="hidden" name="summary_filters" value="1"><h3>進階篩選</h3>
+      <div>服務狀態：{% for status in ['服務中','暫停','結案'] %}<label><input type="checkbox" name="status" value="{{ status }}" checked>{{ status }}</label>{% endfor %}
+      <label><input type="checkbox" name="records_only" checked>僅產出有服務紀錄的個案</label></div>
+      <label><input type="radio" name="price_mode" value="一般價" checked>統一以一般價計算</label>
+      <label><input type="radio" name="price_mode" value="實際">以實際原民/離島身份計算</label>
+    </div>
+    <div class="report-checks" data-field="plan_mode">
+      <h3>進階篩選</h3>
+      <label><input name="plan_mode" type="radio" value="latest" checked>僅當月最新照顧計畫</label>
+      <label><input name="plan_mode" type="radio" value="best">僅當月最優照顧計畫</label>
+    </div>
+    <div class="report-checks" data-field="age_limit">
+      <h3>進階篩選</h3>
+      {% for key,op,n in [('age_min','≥',0),('age_max','<',50)] %}
+        <label><input type="checkbox" data-age="{{ key }}">限定個案年齡 {{ op }}</label>
+        <input name="{{ key }}" type="number" min="0" max="130" value="{{ n }}" style="width:75px" required> 歲
+      {% endfor %}
+    </div>
+    <div class="report-checks" data-field="funding">
+      <h3>進階篩選</h3><input type="hidden" name="funding_options" value="1">
+      {% for value in ['補助','自費'] %}<label><input name="funding" type="checkbox" value="{{ value }}">{{ value }}</label>{% endfor %}
+    </div>
+    <div class="report-checks" data-field="fee_options">
+      <input type="hidden" name="fee_options" value="1">
+      <label><input type="checkbox" name="charge_types" value="paid" checked>匯出需收費個案</label>
+      <label><input type="checkbox" name="charge_types" value="free">匯出免收費個案</label>
+      <label data-field="disability_only"><input type="checkbox" name="disability_only">僅匯出身障個案</label>
+      <label><input type="checkbox" name="show_id">顯示全部身分證字號</label>
+      <label><input type="checkbox" name="show_worker" checked>顯示服務員姓名</label>
+    </div>
+    <div class="report-checks optional-report-fields">
+      {% for key,label in [('per_worker','依服務員拆單產出'),('planned','依排班時間預產'),('worker_details','依居服員拆單產出服務的個案明細（含服務項目、碼別及次數）'),('receipt_summary','匯出收據總表'),('subsidy_total','顯示政府補助總計'),('gross_total','顯示補助+自付的費用總計'),('schedule_only','只顯示排班時間'),('hour_stats','匯出服務項目時數統計'),('case_numbers','顯示個案案號')] %}
+        <label data-field="{{ key }}"><input type="checkbox" name="{{ key }}" value="1" {{ 'checked' if key in ['receipt_summary','subsidy_total','gross_total'] }}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="report-checks" id="code-groups"><input type="hidden" name="has_codes" value="1">服務碼：
+      {% for code in 'ABGSCRDO' %}<label><input type="checkbox" name="codes" value="{{ code }}">匯出{{ code }}碼</label>{% endfor %}
+    </div>
+    <div class="report-checks" data-field="detail_pages">
+      <input type="hidden" name="select_pages" value="1">匯出明細分頁：
+      {% for group in ['B','C','G','A','AA03','R','D','S'] %}<label><input type="checkbox" name="detail_pages" value="{{ group }}" checked>{{ group }}碼</label>{% endfor %}
+    </div>
+    <label data-field="unpunched"><input type="checkbox" name="unpunched" checked>匯出無打卡紀錄的排班</label>
+    <div class="report-run"><button class="btn primary" id="export-report">＋ 匯出報表</button>
+    <button class="btn danger" type="submit" form="delete-reports">刪除報表</button></div>
+  </form>
+  <form id="delete-reports" action="{{ url_for('reports_delete_selected') }}" method="post" onsubmit="return this.querySelector('input[name=selected]:checked') ? confirm('確定刪除選取的報表？') : (alert('請先勾選報表。'),false)">
+    <div class="table-scroll"><table data-paged><thead><tr><th><input type="checkbox" data-check-all aria-label="全選"></th><th>日期</th><th>時間</th><th>操作人</th><th>檔名</th><th>報表狀態</th><th>下載</th></tr></thead>
+      <tbody>{% for j,filename,values,local_time in history %}<tr>
+        <td><input type="checkbox" data-row-check name="selected" value="{{ j.id }}" aria-label="選取 {{ filename }}"></td>
+        <td>{{ local_time.strftime('%Y/%m/%d') }}</td><td>{{ local_time.strftime('%H:%M:%S') }}</td><td>{{ j.created_by }}</td><td>{{ filename }}</td>
+        <td><details><summary>{{ j.status }} (<span>查看篩選條件</span>)</summary>
+          {% for key,value in values.items() %}<div><b data-filter-label="{{ key }}">{{ key }}</b>：{{ value|join('、') if value is sequence and value is not string else ('是' if value is sameas true else '否' if value is sameas false else value or '全部') }}</div>{% endfor %}
+        </details></td><td><a class="download-report" aria-label="下載 {{ filename }}" href="{{ url_for('report_job_download_zip',item_id=j.id) }}" download>⤓</a></td>
+      </tr>{% else %}<tr><td colspan="7" class="empty-result">無資料</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </form>
+</section>
+<details class="report-extra"><summary>其他報表</summary>
+  <form method="post"><select name="report_type">{% for name in extras %}<option>{{ name }}</option>{% endfor %}</select>
+  <input type="month" name="year_month" value="{{ today.strftime('%Y-%m') }}" required><button class="btn primary">匯出報表</button></form>
+</details>
+<script>
+(() => {
+  const settings = {{ settings|tojson }};
+  const form = document.getElementById('report-request');
+  const type = form.elements.report_type;
+  function toggle(node, enabled) {
+    node.hidden = !enabled;
+    node.querySelectorAll('input,select').forEach(field => field.disabled = !enabled);
+  }
+  function render() {
+    const {period, fields, codes} = settings[type.value];
+    document.getElementById('report-name').textContent = type.value;
+    const prefix = type.value === '督導訪視紀錄總表' ? '訪視' : '';
+    document.getElementById('start-label').textContent = prefix + '起始日期';
+    document.getElementById('end-label').textContent = prefix + '結束日期';
+    form.querySelectorAll('[data-modes]').forEach(el => toggle(el, el.dataset.modes.split(' ').includes(period)));
+    form.querySelectorAll('[data-field]').forEach(el => toggle(el, fields.includes(el.dataset.field)));
+    const extra = form.querySelector('.optional-report-fields');
+    extra.hidden = !extra.querySelector('label:not([hidden])');
+    extra.querySelector('[data-field=planned] span').textContent = fields.includes('worker_details') ? '依預排班項目產出（此產出不含A碼）' : '依排班時間預產';
+    const central = type.value.startsWith('中央服務紀錄');
+    form.querySelectorAll('[name=funding]').forEach(c => c.checked = !central || c.value === '補助');
+    form.querySelectorAll('[data-age]').forEach(c => {
+      c.onchange = () => form.elements[c.dataset.age].disabled = c.disabled || !c.checked;
+      c.onchange();
+    });
+    form.elements.through.value = central ? '{{ today }}' : '{{ today.replace(day=last_day) }}';
+    const defaults = central || type.value === '員工班表' ? 'BGSCRO' :
+      type.value === '機構效益表' ? 'ABGCO' : type.value === '長照服務統計(聯護系統)' ? 'BG' : type.value === '員工出勤表' ? 'BG' :
+      type.value === '服務紀錄總表' ? 'BGSCRDO' : type.value === '個案收費單' || type.value.startsWith('居服員拆帳表') ? codes.replace('D','') : codes;
+    toggle(document.getElementById('code-groups'), codes.length > 0);
+    form.querySelectorAll('[name=codes]').forEach(c => {
+      toggle(c.parentElement, codes.includes(c.value));
+      c.checked = !c.disabled && defaults.includes(c.value);
+    });
+    const button = document.getElementById('export-report');
+    button.hidden = button.disabled = type.value === '照管分配額度';
+  }
+  type.onchange = render;
+  render();
+  const labels = {salary_pages:'薪資明細',salary_type:'薪資類型',plan_mode:'照顧計畫',fee_options:'收費選項',charge_types:'收費類別',show_worker:'顯示服務員',show_id:'完整證號',disability_only:'僅身障個案',funding:'補助／自費',detail_pages:'明細分頁',age_min:'年齡下限',age_max:'年齡上限（不含）',from:'起始日期',through:'結束日期',status:'服務狀態',records_only:'僅有服務紀錄',price_mode:'計價模式',codes:'服務碼',include_unscheduled:'含無打卡排班',unpunched:'匯出無打卡排班'};
+  form.querySelectorAll('.report-inputs label').forEach(el => labels[el.querySelector('input,select').name] = el.firstChild.textContent);
+  form.querySelectorAll('.optional-report-fields label').forEach(el => labels[el.dataset.field] = el.textContent.trim());
+  document.querySelectorAll('[data-filter-label]').forEach(el => el.textContent = labels[el.dataset.filterLabel] || el.textContent);
+})();
+</script>
+{% endblock %}

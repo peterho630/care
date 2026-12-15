@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block page_title %}防疫紀錄{% endblock %}
+{% block content %}
+<nav class="epidemic-tabs" aria-label="防疫紀錄分類">{% for key,label in names.items() %}<a class="{{ 'active' if key==record_type }}" href="{{ url_for('health_records',record_type=key) }}">{{ label }}</a>{% endfor %}</nav>
+<div class="health-page epidemic-page">
+  {% if vaccine %}
+  <div class="epidemic-toolbar">
+    <button class="btn info" type="button" data-toggle-target="health-editor">新增</button>
+    <button class="btn primary" type="button" onclick="window.print()">列印</button>
+    <details class="epidemic-client-menu"><summary class="btn primary">顯示個案</summary><div><a href="{{ url_for('health_records',record_type=record_type) }}">服務中</a><a href="{{ url_for('health_records',record_type=record_type,client_status='暫停') }}">暫停</a><a href="{{ url_for('health_records',record_type=record_type,client_status='結案') }}">結案</a><a href="{{ url_for('health_records',record_type=record_type,client_status='all') }}">全部</a></div></details>
+    {% set selected_client_status=request.args.get('client_status','') %}
+    <span>{{ '全部個案' if selected_client_status=='all' else (selected_client_status ~ '個案' if selected_client_status else '服務中個案') }}　施打人數：<strong>{{ vaccinated }}</strong> / {{ vaccine_total }}</span>
+  </div>
+  {% endif %}
+
+  {% if record_type != 'tocc' %}
+  {% set row=edit_row %}
+  <form id="health-editor" class="visit-edit-form epidemic-editor" method="post" enctype="multipart/form-data" {{ '' if row or request.args.get('client_id') or request.args.get('employee_id') else 'hidden' }}>
+    <input type="hidden" name="item_id" value="{{ row.id if row else '' }}"><div class="edit-fields">
+      <label>個案<select name="client_id"><option value="">不指定</option>{% for client in clients %}<option value="{{ client.id }}" {{ 'selected' if (row and row.client_id==client.id) or request.args.get('client_id')==client.id|string }}>{{ client.case_no }}｜{{ client.name }}</option>{% endfor %}</select></label>
+      <label>員工<select name="employee_id"><option value="">不指定</option>{% for employee in employees %}<option value="{{ employee.id }}" {{ 'selected' if (row and row.employee_id==employee.id) or request.args.get('employee_id')==employee.id|string }}>{{ employee.code }}｜{{ employee.name }}</option>{% endfor %}</select></label>
+      <label>日期<input type="date" name="recorded_on" value="{{ row.recorded_on if row else request.args.get('day',today) }}"></label>
+      {% if vaccine %}<label>施打狀況<select name="status"><option {{ 'selected' if not row or row.status=='尚未施打' }}>尚未施打</option><option {{ 'selected' if row and row.status=='已施打' }}>已施打</option></select></label><label>疫苗廠牌<input name="brand" value="{{ row.brand if row else '' }}"></label>{% endif %}
+      {% if record_type=='temperature' %}<input type="hidden" name="status" value="正常"><label>體溫（°C）<input name="value" inputmode="decimal" value="{{ row.value if row else '' }}" required></label>{% elif record_type=='footprint' %}<input type="hidden" name="status" value="已填寫"><label>有無外出<select name="value"><option value="未外出" {{ 'selected' if not row or row.value=='未外出' }}>無</option><option value="有外出" {{ 'selected' if row and row.value!='未外出' }}>有</option></select></label>{% else %}<label>補充資料<input name="value" value="{{ row.value if row else '' }}"></label>{% endif %}
+      <label class="span-2">備註<textarea name="notes">{{ row.notes if row else '' }}</textarea></label><label>照片／附件<input type="file" name="photo" accept="image/jpeg,image/png,image/webp,application/pdf"><small>JPG、PNG、WebP 或 PDF，最大 10 MB</small></label><div><button class="btn gold">儲存</button><a class="btn ghost" href="{{ url_for('health_records',record_type=record_type) }}">取消</a></div>
+    </div>
+  </form>
+  {% if row and current_user.role == '管理員' %}<form class="epidemic-delete-form" method="post" action="{{ url_for('managed_delete', module='health', item_id=row.id) }}" onsubmit="return confirm('確定刪除此筆防疫紀錄？此操作無法復原。')"><button class="btn danger" type="submit">刪除此筆紀錄</button></form>{% endif %}
+
+  {% endif %}
+  {% if vaccine %}
+  <form id="epidemic-filter" method="get"><button hidden>篩選</button></form>
+  <div class="epidemic-table-wrap" role="region" aria-label="疫苗紀錄，可左右捲動" tabindex="0"><table class="health-table epidemic-vaccine-table"><thead><tr>
+    <th>#</th><th>案號<input name="case_no" form="epidemic-filter" onchange="this.form.submit()" value="{{ request.args.get('case_no','') }}" aria-label="篩選案號"></th><th>姓名<input name="name" form="epidemic-filter" onchange="this.form.submit()" value="{{ request.args.get('name','') }}" aria-label="篩選姓名"></th><th>施打狀況<select name="shot_status" form="epidemic-filter" aria-label="篩選施打狀況" onchange="this.form.submit()"><option value="">選擇施打狀況</option><option {{ 'selected' if request.args.get('shot_status')=='尚未施打' }}>尚未施打</option><option {{ 'selected' if request.args.get('shot_status')=='已施打' }}>已施打</option></select></th><th>疫苗廠牌<input name="brand" form="epidemic-filter" onchange="this.form.submit()" value="{{ request.args.get('brand','') }}" aria-label="篩選疫苗廠牌"></th><th>施打日期<input type="date" name="shot_date" form="epidemic-filter" onchange="this.form.submit()" value="{{ request.args.get('shot_date','') }}" aria-label="篩選施打日期"></th><th>照片</th><th>備註<input name="notes" form="epidemic-filter" onchange="this.form.submit()" value="{{ request.args.get('notes','') }}" aria-label="篩選備註"></th><th>功能</th><th>狀態<select name="client_status" form="epidemic-filter" onchange="this.form.submit()"><option value="">服務中</option><option {{ 'selected' if request.args.get('client_status')=='暫停' }}>暫停</option><option {{ 'selected' if request.args.get('client_status')=='結案' }}>結案</option><option value="all" {{ 'selected' if request.args.get('client_status')=='all' }}>全部</option></select></th><th>分類<input name="category" form="epidemic-filter" onchange="this.form.submit()" value="{{ request.args.get('category','') }}" aria-label="篩選分類"></th>
+  </tr></thead><tbody>{% for item in vaccine_rows %}{% set record=item.record %}<tr><td>{{ (page-1)*per_page+loop.index }}</td><td>{{ item.client.case_no }}</td><td><a href="{{ url_for('client_detail',item_id=item.client.id) }}">{{ item.client.name }}</a></td><td>{{ record.status if record else '尚未施打' }}</td><td>{% for dose in item.records|reverse %}<span>{{ dose.brand }}</span>{% endfor %}</td><td>{% for dose in item.records|reverse %}<span>{{ dose.recorded_on }}</span>{% endfor %}</td><td>{% set attachment_count=namespace(value=0) %}{% for dose in item.records|reverse %}{% set doc=health_documents.get(dose.id) %}{% if doc %}{% set attachment_count.value=attachment_count.value+1 %}<a href="{{ url_for('entity_document_download',item_id=doc.id) }}" title="下載 {{ doc.attachment_name }}">{{ doc.attachment_name }}</a>{% endif %}{% endfor %}{% if attachment_count.value == 0 %}—{% endif %}</td><td>{% for dose in item.records|reverse %}{% if dose.notes %}<span>{{ dose.notes }}</span>{% endif %}{% endfor %}</td><td>{% if record %}<a class="epidemic-action" href="{{ url_for('health_records',record_type=record_type,edit=record.id) }}#health-editor" aria-label="編輯 {{ item.client.name }}">✎</a>{% endif %}<a class="epidemic-action add" href="{{ url_for('health_records',record_type=record_type,client_id=item.client.id) }}#health-editor" aria-label="新增 {{ item.client.name }} 劑次">＋</a></td><td>{{ item.client.status }}</td><td>{{ item.client.profile.category if item.client.profile else '' }}</td></tr>{% else %}<tr><td colspan="11" class="empty-result">無資料</td></tr>{% endfor %}</tbody></table></div>
+  <nav class="epidemic-pagination" aria-label="疫苗紀錄分頁">{% for number in range(1,page_count+1) %}<a class="{{ 'active' if number==page }}" href="{{ url_for('health_records',record_type=record_type,**dict(request.args,page=number)) }}">{{ number }}</a>{% endfor %}</nav>
+  {% else %}
+  <section class="epidemic-week">
+    <div class="epidemic-week-toolbar"><h2>{{ week_start.strftime('%m/%d') }}-{{ week_end.strftime('%m/%d') }}, {{ week_start.year }}</h2><nav><a class="btn ghost" href="{{ previous_week_url }}">＜</a><a class="btn ghost" href="{{ today_week_url }}">今天</a><a class="btn ghost" href="{{ next_week_url }}">＞</a></nav></div>
+    {% if record_type == 'tocc' %}
+    <div class="epidemic-week-scroll"><table class="epidemic-summary tocc-week">
+      <thead><tr><th>統計項目</th>{% for day in days %}<th>星期{{ '日一二三四五六'[loop.index0] }} {{ day.day }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for key,label in [('employee','員工'),('client','個案')] %}<tr><th>{{ label }}TOCC紀錄</th>
+        {% for day in days %}<td>
+        {% for filled in [true,false] %}
+          {% if day <= today or filled %}
+          {% set links=[] %}
+          {% for person in people[key] if ((key,person.id,day) in completed)==filled and (filled or person.status in ['服務中','在職']) %}
+            {% set _=links.append(person) %}
+          {% endfor %}
+          <details><summary>{{ '已填寫' if filled else '未填寫' }}：{{ links|length }}</summary>
+            {% for person in links %}<a href="{{ url_for(key ~ '_documents',item_id=person.id, kind='tocc-record',new=none if filled else day) }}">{{ person.name }}</a>{% endfor %}
+          </details>
+          {% endif %}
+        {% endfor %}</td>{% endfor %}
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="epidemic-week-scroll"><table class="epidemic-summary"><thead><tr><th>統計項目</th>{% for item in weekly %}<th>星期{{ '日一二三四五六'[loop.index0] }} {{ item.date.day }}</th>{% endfor %}</tr></thead><tbody><tr><th>員工{{ '足跡' if record_type=='footprint' else '體溫' }}紀錄</th>{% for item in weekly %}<td><span>已填寫： <b>{{ item.employee_count }}</b></span><span>未填寫： <b>{{ item.employee_missing|length }}</b></span></td>{% endfor %}</tr>{% if record_type=='temperature' %}<tr><th>個案體溫紀錄</th>{% for item in weekly %}<td><span>已填寫： <b>{{ item.client_count }}</b></span><span>未填寫： <b>{{ item.client_missing|length }}</b></span></td>{% endfor %}</tr>{% endif %}</tbody></table>
+      <div class="epidemic-detail-grid"><div class="grid-head">狀態/日期</div>{% for item in weekly %}<div class="grid-head">星期{{ '日一二三四五六'[loop.index0] }}<strong>{{ item.date.day }}</strong></div>{% endfor %}
+        <div class="grid-label">未填寫員工{{ '足跡' if record_type=='footprint' else '體溫' }}</div>{% for item in weekly %}<div class="grid-cell muted">{% for employee in item.employee_missing %}<a href="{{ url_for('health_records',record_type=record_type,employee_id=employee.id,week=week_start,day=item.date) }}#health-editor">{{ employee.name }}</a>{% endfor %}</div>{% endfor %}
+        <div class="grid-label">已填寫員工{{ '足跡' if record_type=='footprint' else '體溫' }}</div>{% for item in weekly %}<div class="grid-cell">{% for doc,person in item.footprints %}<a href="{{ url_for('employee_documents',item_id=person.id,kind='footprint',edit=doc.id) }}">{{ person.name }}</a>{% endfor %}{% for record in item.employee_records %}<a href="{{ url_for('health_records',record_type=record_type,edit=record.id,week=week_start) }}#health-editor">{{ record.employee.name }}{% if record_type=='temperature' %}<small>{{ record.value }}°C</small>{% endif %}</a>{% endfor %}</div>{% endfor %}
+        {% if record_type=='temperature' %}<div class="grid-label">未填寫個案體溫</div>{% for item in weekly %}<div class="grid-cell muted">{% for client in item.client_missing %}<a href="{{ url_for('health_records',record_type=record_type,client_id=client.id,week=week_start,day=item.date) }}#health-editor">{{ client.name }}</a>{% endfor %}</div>{% endfor %}<div class="grid-label">已填寫個案體溫</div>{% for item in weekly %}<div class="grid-cell">{% for record in item.client_records %}<a class="{{ 'abnormal' if record.status=='異常' }}" href="{{ url_for('health_records',record_type=record_type,edit=record.id,week=week_start) }}#health-editor">{{ record.client.name }}<small>{{ record.value }}°C</small></a>{% endfor %}</div>{% endfor %}{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

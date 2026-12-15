@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block page_title %}員工 {{ employee.name if employee.id else '新增' }}{% endblock %}
+{% block content %}
+{% if employee.id %}
+<div class="tabs detail-tabs">
+  <a class="active" href="{{ url_for('employee_form', item_id=employee.id) }}">基本資料</a>
+  <a href="{{ url_for('employee_detail', item_id=employee.id) }}#schedule">居服班表</a>
+  <a href="{{ url_for('employee_detail', item_id=employee.id) }}#feedback">滿意度回饋</a>
+  <a href="{{ url_for('employee_detail', item_id=employee.id) }}#certificate">證書</a>
+  <a href="{{ url_for('employee_documents', item_id=employee.id, kind='performance-review') }}">照服員考核表單</a>
+  <a href="{{ url_for('employee_detail', item_id=employee.id) }}#payroll">薪資設定</a>
+  <a href="{{ url_for('employee_detail', item_id=employee.id) }}#health">生理量測</a>
+  <a href="{{ url_for('employee_documents', item_id=employee.id, kind='footprint') }}">足跡紀錄</a>
+  <a href="{{ url_for('employee_detail', item_id=employee.id) }}#audit">異動紀錄</a>
+</div>
+{% endif %}
+<form class="luna-edit-form" method="post" data-dirty-form>
+  {% if form_errors %}<div class="form-error-summary" role="alert"><strong>請修正以下內容後再儲存：</strong><ul>{% for error in form_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="edit-toolbar sticky-save">
+    <div><strong>{{ '編輯員工' if employee.id else '建立新員工' }}</strong><small>員工離職請由詳細頁執行，系統會先檢查主責指派。</small></div>
+    <button class="btn gold" type="submit">儲存</button>
+    <a class="btn ghost" href="{{ url_for('employee_detail', item_id=employee.id) if employee.id else url_for('employees') }}">取消</a>
+  </div>
+
+  <section class="panel edit-meta-grid">
+    <label>分類<input name="category" value="{{ employee.category or '居服' }}"></label>
+    <label>員工編號 *<input name="code" required value="{{ request.form.get('code', employee.code or '') }}"></label>
+    <label>姓名 *<input name="name" required value="{{ request.form.get('name', employee.name or '') }}"></label>
+    <label>性別<select name="gender"><option value=""></option><option value="男性" {{ 'selected' if employee.gender in ['男','男性','1'] }}>男性</option><option value="女性" {{ 'selected' if employee.gender in ['女','女性','0'] }}>女性</option></select></label>
+    <label>國籍<select name="nationality"><option value="本國" {{ 'selected' if profile.nationality != '外國' }}>本國</option><option value="外國" {{ 'selected' if profile.nationality == '外國' }}>外國</option></select></label>
+  </section>
+
+  <section class="panel edit-section">
+    <h2>基本資料</h2>
+    <div class="edit-fields">
+      <label>身分證字號<input name="id_no" value="{{ request.form.get('id_no', profile.id_no or '') }}"><small>會自動轉大寫並檢查重複。</small></label>
+      <label>電子信箱<input type="email" name="email" value="{{ profile.email or '' }}"></label>
+      <label>手機號碼<input name="phone" value="{{ employee.phone or '' }}"></label>
+      <label>住家電話<input name="home_phone" value="{{ profile.home_phone or '' }}"></label>
+      <label>生日<input type="date" name="birth_date" value="{{ profile.birth_date or '' }}"></label>
+      <label>LINE ID<input name="line_id" value="{{ profile.line_id or '' }}"></label>
+      <label>角色<div class="role-options">{% for o in ['居服員','督導員','行政人員','管理員','主任','護理師','物理治療師','職能治療師','營養師','藥師','醫師'] %}<label><input type="checkbox" name="role" value="{{ o }}" {{ 'checked' if o in (employee.role or '').split() }}>{{ o }}</label>{% endfor %}</div></label>
+      <label>主責督導<input name="supervisor" list="employee-supervisor-options" value="{{ request.form.get('supervisor', employee.supervisor or '') }}"></label>
+      <label>副督導<input name="deputy_supervisor" list="employee-supervisor-options" value="{{ request.form.get('deputy_supervisor', profile.deputy_supervisor or '') }}"></label><datalist id="employee-supervisor-options">{% for name in supervisors %}<option value="{{ name }}">{% endfor %}</datalist>
+      <label>職務類別<select name="job_type"><option value="全職" {{ 'selected' if profile.job_type != '兼職' }}>全職</option><option value="兼職" {{ 'selected' if profile.job_type == '兼職' }}>兼職</option></select></label>
+      <label>每週最大工時<input type="number" min="0" name="weekly_hours" value="{{ profile.weekly_hours or 40 }}"></label>
+      <label>到職日<input type="date" name="hire_date" value="{{ employee.hire_date or '' }}"></label>
+    </div>
+  </section>
+
+  <section class="panel edit-section">
+    <h2>仁寶資料欄位</h2>
+    <div class="edit-fields">
+      {% for key, label in extra_fields %}<label>{{ label }}{% if key in ['disability_status','indigenous_status'] %}<select name="{{ key }}"><option value="" {{ 'selected' if not extra.get(key) }}>未設定</option><option value="是" {{ 'selected' if extra.get(key)=='是' }}>是</option><option value="否" {{ 'selected' if extra.get(key)=='否' }}>否</option></select>{% else %}<input name="{{ key }}" value="{{ request.form.get(key, extra.get(key,'')) }}">{% endif %}</label>{% endfor %}
+    </div>
+  </section>
+
+  <section class="panel edit-section">
+    <h2>地址與服務設定</h2>
+    <div class="edit-fields">
+      <label>縣市<input name="city" value="{{ profile.city or '' }}"></label>
+      <label>行政區<input name="district" value="{{ profile.district or '' }}"></label>
+      <label class="span-2">詳細地址<input name="address" value="{{ employee.address or '' }}"></label>
+      <label>緯度<input type="number" step="any" name="latitude" value="{{ profile.latitude if profile.latitude is not none else '' }}"></label>
+      <label>經度<input type="number" step="any" name="longitude" value="{{ profile.longitude if profile.longitude is not none else '' }}"></label>
+      <label class="span-2">服務區域<input name="service_areas" value="{{ profile.service_areas or '' }}" placeholder="以逗號分隔"></label>
+      <label class="span-2">相關課程／技能<textarea name="skills" rows="3">{{ profile.skills or '' }}</textarea></label>
+      <label class="span-2">備註<textarea name="notes" rows="3">{{ employee.notes or '' }}</textarea></label>
+    </div>
+  </section>
+
+  <section class="panel edit-section">
+    <h2>任職與薪資資料</h2>
+    <div class="edit-fields">
+      <label>目前狀態<span class="readonly-value status-badge status-{{ 'service' if employee.status=='在職' else 'closed' }}">{{ employee.status }}</span>{% if employee.id and employee.status!='離職' %}<a class="field-link" href="{{ url_for('employee_detail', item_id=employee.id) }}">前往辦理離職</a>{% endif %}</label>
+      <label>離職日<span class="readonly-value">{{ profile.leave_date or '—' }}</span><small>由離職流程自動管理。</small></label>
+      <label>薪資類型<select name="salary_type"><option value="時薪制" {{ 'selected' if employee.salary_type == '時薪制' }}>時薪制</option><option value="月薪制" {{ 'selected' if employee.salary_type == '月薪制' }}>月薪制</option><option value="論件計酬" {{ 'selected' if employee.salary_type == '論件計酬' }}>論件計酬</option></select></label>
+      <label>時薪<input type="number" min="0" name="hourly_rate" value="{{ employee.hourly_rate or 0 }}"></label>
+      <label>月薪<input type="number" min="0" name="monthly_salary" value="{{ employee.monthly_salary or 0 }}"></label>
+    </div>
+  </section>
+
+  <section class="panel edit-section">
+    <h2>緊急聯絡資料</h2>
+    <div class="edit-fields">
+      <label>姓名<input name="emergency_name" value="{{ profile.emergency_name or '' }}"></label>
+      <label>電話<input name="emergency_phone" value="{{ profile.emergency_phone or '' }}"></label>
+      <label>關係<input name="emergency_relation" value="{{ profile.emergency_relation or '' }}"></label>
+    </div>
+  </section>
+
+  <div class="edit-toolbar bottom"><button class="btn gold" type="submit">儲存</button><a class="btn ghost" href="{{ url_for('employee_detail', item_id=employee.id) if employee.id else url_for('employees') }}">取消</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,32 @@
+<div class="panel-head"><h3>每年額度設定</h3><button class="btn info" type="button" onclick="quotaDialog('')">＋ 新增</button></div>
+<div class="luna-table-wrap"><table><thead><tr><th>刪除</th><th>分配年度</th><th>服務項目</th><th>給付額度</th><th>可用給付額度</th><th>實際使用額度</th><th>備註</th><th>編輯</th></tr></thead><tbody>
+{% for r in annual %}<tr><td>{% if current_user.role=='管理員' and loop.changed(r.id) %}<form method="post" onsubmit="return confirm('刪除此期間的整組 G、S 碼設定？不會刪除服務紀錄。')"><input type="hidden" name="quota_id" value="{{ r.id }}"><button class="btn danger sm" name="action" value="quota_delete">刪除</button></form>{% endif %}</td>
+<td>{{ r.start }} ～ {{ r.end }}</td><td>{{ r.code }} {{ r.name }}</td><td>{{ r.qty*r.price }}（{{ r.qty }}次）</td><td>{{ r.remaining*r.price }}（{{ r.remaining }}次）</td><td>{{ r.used*r.price }}（{{ r.used }}次）</td><td>{{ r.notes }}</td><td><button type="button" class="btn sm" onclick="quotaDialog('{{ r.id }}')">編輯</button></td></tr>
+{% else %}<tr><td colspan="8">尚無額度設定</td></tr>{% endfor %}</tbody></table></div>
+<dialog id="annual-editor"><form method="post" class="form-grid compact"><h3 class="wide"></h3>
+<input type="hidden" name="action" value="quota_save"><input type="hidden" name="quota_id">
+<label>分配年度-開始日期<input type="date" name="start" required></label><label>結束日期<input type="date" name="end" required></label>
+<label class="wide">備註<input name="notes"></label>
+<div class="wide luna-table-wrap"><table><thead><tr><th>服務代碼</th><th>服務名稱</th><th>補助數量</th><th>可用數量</th><th>給付額度</th><th>可用額度</th></tr></thead><tbody>
+{% for code,label in [('GA09','居家喘息服務'),('SC09','居家短照服務')] %}
+<tr data-code="{{ code }}" data-price="{{ annual_prices.get(code,0) }}"><td>{{ code }}</td><td>{{ label }}</td>{% for key in ['qty_','available_'] %}<td><input type="number" value="0" name="{{ key }}{{ code }}" required min="0" max="99999"></td>{% endfor %}<td><output></output></td><td><output></output></td></tr>{% endfor %}
+</tbody></table></div>
+<div class="wide"><button class="btn primary">儲存</button> <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">取消</button></div></form></dialog>
+<script>
+function quotaDialog(id) {
+  const dialog=document.getElementById('annual-editor'), form=dialog.querySelector('form');
+  const rows={{ annual|tojson }}, entry=rows.find(r=>r.id===id);
+  form.reset();
+  dialog.querySelector('h3').textContent=(entry?'編輯':'新增')+'每年額度設定';
+  form.elements.quota_id.value=id;
+  for(const k of ['start','end','notes'])form.elements[k].value=entry?.[k]||'';
+  for(const tr of dialog.querySelectorAll('[data-code]')){
+    const code=tr.dataset.code,line=entry?.items.find(v=>v.code===code);
+    const [qty,available]=tr.querySelectorAll('input');
+    qty.value=line?.qty||0;available.value=line?.available||0;
+    const total=()=>{available.max=qty.value;tr.querySelectorAll('output').forEach((el,i)=>el.value=Number([qty,available][i].value)*Number(tr.dataset.price))};
+    qty.oninput=()=>{available.value=qty.value;total()}; available.oninput=total;total();
+  }
+  dialog.showModal();
+}
+</script>

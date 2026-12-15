@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block page_title %}{% if entity_type=='client' %}<span class="client-title-prefix">居家服務 - 個案</span> <span class="client-title-name">{{ entity.name }}</span>{% else %}員工 {{ entity.name }}{% endif %}{% endblock %}
+{% block content %}
+{% if entity_type == 'client' %}
+{% set client=entity %}{% set active_section=kind %}{% include '_client_detail_nav.html' %}
+{% else %}
+{% set employee=entity %}{% set active_tab=kind %}{% include '_employee_detail_nav.html' %}
+{% endif %}
+
+<section class="panel document-page">
+  {% if kind in ['worker-record','regular-evaluation','performance-review','care-evaluation'] %}<a class="btn info" href="?export=report">{{ '下載完整評鑑表單' if kind=='care-evaluation' else '匯出報告' }}</a>{% endif %}
+  <details class="document-create" {{ 'open' if edit_row or request.args.get('new') else '' }}><summary class="btn info">{{ '編輯紀錄' if edit_row else ('上傳檔案' if kind=='medical-recommendation' else '新增足跡紀錄' if kind=='footprint' else '＋ 表單') }}</summary>
+    <form class="form-grid compact" method="post" enctype="multipart/form-data">
+      {% if edit_row %}<input type="hidden" name="document_id" value="{{ edit_row.id }}">{% endif %}
+      {% if kind == 'family-ecology-map' %}
+      <div class="wide family-map-toolbar" role="toolbar" aria-label="家系圖工具"><button type="button" class="btn ghost" data-family-fullscreen data-expand-all="family-map-editor">進入全畫面</button><button type="button" class="btn info" data-family-draw data-expand-all="family-map-editor">自行繪製</button><label class="btn ghost family-upload-label">上傳圖片<input type="file" name="attachment" accept="image/*" hidden data-family-upload></label><span class="muted">可繪製後直接儲存，或上傳既有圖檔。</span></div>
+      <div class="wide family-map-editor" data-family-editor hidden><div class="family-map-canvas-wrap"><canvas width="1200" height="700" data-family-canvas aria-label="家系圖繪圖區" tabindex="0"></canvas></div><div class="family-map-editor-actions"><button type="button" class="btn ghost" data-family-clear data-clear-selection>清除畫布</button><button type="button" class="btn" data-family-close data-collapse-all="family-map-editor">關閉繪圖</button></div><input type="hidden" name="drawing_data" data-family-drawing></div>
+      {% endif %}
+      <label>紀錄日期<input type="date" name="recorded_on" value="{{ edit_row.recorded_on if edit_row else request.args.get('new',today) }}" required></label><label>狀態<select name="status"><option {{ 'selected' if not edit_row or edit_row.status=='完成' }}>完成</option><option {{ 'selected' if edit_row and edit_row.status=='草稿' }}>草稿</option><option {{ 'selected' if edit_row and edit_row.status=='待覆核' }}>待覆核</option></select></label>
+      <label class="wide">標題<input name="title" value="{{ edit_row.title if edit_row else kind_label }}"></label>
+      {% if form_fields %}<div class="wide document-fields-grid">{% for field in form_fields %}{% set field_value=edit_payload.get('fields', {}).get(field[0], '') %}<label class="{{ 'span-2' if field[2]=='textarea' else '' }}">{{ field[1] }}{% if field[2]=='textarea' %}<textarea name="{{ field[0] }}" rows="4">{{ field_value }}</textarea>{% elif field[2]=='select' %}<select name="{{ field[0] }}"><option value="">請選擇</option>{% for value in field[3] %}<option {{ 'selected' if field_value==value }}>{{ value }}</option>{% endfor %}</select>{% else %}<input type="{{ field[2] }}" name="{{ field[0] }}" value="{{ field_value }}" {{ 'step=any' if field[2]=='number' }}>{% endif %}</label>{% endfor %}</div>{% endif %}
+      <label class="wide">{{ '備註／補充內容' if form_fields else '內容' }}<textarea name="content" rows="8" placeholder="{{ '補充' if form_fields else '輸入' }}{{ kind_label }}內容">{{ edit_payload.get('notes', '') if edit_row else '' }}</textarea></label>{% if kind != 'family-ecology-map' %}<label class="wide">附件（最多 10 MB）<input type="file" name="attachment"></label>{% else %}<label class="wide">附件（最多 10 MB）<input type="file" name="attachment" accept="image/*,.pdf" data-family-attachment></label>{% endif %}<div class="wide"><button class="btn">{{ '更新紀錄' if edit_row else '儲存紀錄' }}</button>{% if edit_row %}<a class="btn ghost" href="{{ request.path }}">取消編輯</a>{% endif %}</div>
+    </form>
+  </details>
+  <hr>
+  {% if kind=='footprint' %}
+    <table class="detail-filter"><thead><tr><th>日期<input aria-label="篩選日期" data-table-filter-column="0"></th><th>足跡<input aria-label="篩選足跡" data-table-filter-column="1"></th><th></th></tr></thead><tbody>
+    {% for rec in health_footprints %}<tr><td>{{ rec.recorded_on }}</td><td>{{ rec.value }} {{ rec.notes }}</td><td><a href="{{ url_for('health_records',record_type='footprint',edit=rec.id,week=rec.recorded_on) }}">編輯</a></td></tr>{% endfor %}
+    {% for row in rows %}{% set payload=document_data[row.id] %}<tr><td>{{ row.recorded_on }}</td><td>{{ payload.fields.get('location','') }} {{ payload.fields.get('notes','') }} {{ payload.notes }}
+    {% if row.attachment_data %}<a href="{{ url_for('entity_document_download',item_id=row.id) }}">附件</a>{% endif %}</td>
+    <td class="actions"><a href="?edit={{ row.id }}">編輯</a><form method="post" action="{{ url_for('entity_document_delete',item_id=row.id) }}" onsubmit="return confirm('確定刪除此紀錄？')"><button class="btn danger sm">刪除</button></form></td></tr>{% endfor %}
+    {% if not rows and not health_footprints %}<tr><td colspan="3">尚無資料</td></tr>{% endif %}</tbody></table>
+  {% elif kind in ['worker-record','performance-review'] %}
+  <table class="detail-filter"><thead><tr><th>編碼<input aria-label="篩選編碼" data-table-filter-column="0"></th><th></th><th>{{ '服務日期' if kind=='worker-record' else '填答日期' }}<input aria-label="篩選日期" data-table-filter-column="2"></th><th>功能</th></tr></thead>
+  <tbody>{% for row in rows %}{% set values=document_data[row.id] %}<tr><td>{{ row.id }}</td><td><details><summary>{{ row.title }}</summary>
+  {% for f in form_fields %}<div>{{ f[1] }}：{{ values.fields.get(f[0],'') }}</div>{% endfor %}{{ values.notes }}</details></td><td>{{ values.fields.get('service_date') or row.recorded_on }}</td>
+  <td class="actions"><a class="btn sm ghost" href="?edit={{ row.id }}">編輯</a>{% if row.attachment_data %}<a href="{{ url_for('entity_document_download',item_id=row.id) }}">附件</a>{% endif %}
+  <form method="post" action="{{ url_for('entity_document_delete',item_id=row.id) }}" onsubmit="return confirm('確定刪除此紀錄？')"><button class="btn danger sm">刪除</button></form></td></tr>{% else %}<tr><td colspan="4">尚無資料</td></tr>{% endfor %}</tbody></table>
+  {% else %}
+  {% if rows %}<table><thead><tr><th>日期</th><th>標題</th><th>狀態</th><th>{{ '結構化內容' if form_fields else '內容' }}</th><th>附件</th><th>建立者</th><th></th></tr></thead><tbody>{% for row in rows %}{% set payload=document_data.get(row.id, {}) %}<tr><td>{{ row.recorded_on }}</td><td>{{ row.title }}</td><td>{{ row.status }}</td><td class="preline">{% if payload.get('fields') %}{% for field in form_fields %}{% if payload.get('fields', {}).get(field[0]) %}<div><strong>{{ field[1] }}：</strong>{{ payload.get('fields', {}).get(field[0]) }}</div>{% endif %}{% endfor %}{% endif %}{{ payload.get('notes', row.content) }}</td><td>{% if row.attachment_data %}<a href="{{ url_for('entity_document_download', item_id=row.id) }}">{{ row.attachment_name or '下載' }}</a>{% endif %}</td><td>{{ row.created_by }}</td><td class="actions"><a class="btn ghost sm" href="{{ request.path }}?edit={{ row.id }}">編輯</a><form method="post" action="{{ url_for('entity_document_delete', item_id=row.id) }}" onsubmit="return confirm('確定刪除此紀錄？')"><button class="btn danger sm">刪除</button></form></td></tr>{% endfor %}</tbody></table>{% elif not health_footprints %}<h3 class="empty-result">尚無結果資料</h3>{% endif %}
+  {% endif %}
+</section>
+{% if kind == 'family-ecology-map' %}
+<script>
+(() => {
+  const editor = document.querySelector('[data-family-editor]');
+  const canvas = document.querySelector('[data-family-canvas]');
+  const drawing = document.querySelector('[data-family-drawing]');
+  if (!editor || !canvas || !drawing) return;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let drawingNow = false;
+  const point = (event) => { const box = canvas.getBoundingClientRect(); return { x: (event.clientX - box.left) * canvas.width / box.width, y: (event.clientY - box.top) * canvas.height / box.height }; };
+  canvas.addEventListener('pointerdown', (event) => { drawingNow = true; canvas.setPointerCapture(event.pointerId); const p = point(event); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+  canvas.addEventListener('pointermove', (event) => { if (!drawingNow) return; const p = point(event); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.strokeStyle = '#263b35'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+  canvas.addEventListener('pointerup', () => { drawingNow = false; });
+  document.querySelector('[data-family-draw]')?.addEventListener('click', () => { editor.hidden = false; canvas.focus(); });
+  document.querySelector('[data-family-close]')?.addEventListener('click', () => { editor.hidden = true; });
+  document.querySelector('[data-family-clear]')?.addEventListener('click', () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); drawing.value = ''; });
+  document.querySelector('[data-family-fullscreen]')?.addEventListener('click', () => { editor.hidden = false; editor.classList.toggle('family-map-fullscreen'); });
+  editor.closest('form')?.addEventListener('submit', () => { if (!editor.hidden) drawing.value = canvas.toDataURL('image/png'); });
+})();
+</script>
+{% endif %}
+{% endblock %}

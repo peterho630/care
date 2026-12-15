@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block page_title %}居服個案列表{% endblock %}
+{% block content %}
+<section class="luna-list-page luna-client-index">
+  <div class="luna-toolbar client-primary-toolbar">
+    <div class="actions">
+      <a class="btn info" href="{{ url_for('client_form') }}">＋新增</a>
+      <button class="btn" type="button" data-toggle-target="client-import">⊕ 匯入</button>
+      <button class="btn gold" type="button" data-toggle-target="client-supervisor">＋主責設定</button>
+      <label class="luna-check"><input type="checkbox" name="mine" value="1" form="client-filter" {{ 'checked' if filters.get('mine')=='1' }}>僅顯示督導所屬個案</label>
+    </div>
+    <div class="actions">
+      <button class="btn" type="button" data-toggle-target="client-import">⬆ 匯入資料</button>
+      <a class="btn" href="{{ url_for('clients_template_xlsx') }}">⬇ 下載 Excel 範本</a><a class="btn ghost" href="{{ url_for('clients_template') }}">CSV 範本</a>
+      <button class="btn ghost" type="button" data-toggle-target="client-columns">欄位設定⌄</button>
+    </div>
+  </div>
+
+  <div id="client-import" class="luna-inline-drawer friendly-drawer" {{ '' if import_open else 'hidden' }}>
+    <div><strong>匯入個案資料</strong><small>照管平臺 HTML 會依身分證字號新增或更新；遇到人工維護欄位時會保留原值。</small></div>
+    <form method="post" action="{{ url_for('clients_import') }}" enctype="multipart/form-data"><input type="file" name="file" accept=".html,.htm,.csv,text/html,text/csv" required><button class="btn info">檢查並匯入</button></form>
+  </div>
+  <div id="client-columns" class="luna-inline-drawer column-settings" hidden><strong>顯示欄位</strong>{% for index, label in [(2,'案號'),(3,'衛福案號'),(5,'身分證字號'),(6,'性別'),(7,'福利身份'),(8,'CMS等級'),(9,'生日'),(10,'年齡'),(11,'電話'),(12,'督導員'),(13,'副督導'),(15,'服務開始'),(16,'服務結束'),(18,'居住區域'),(19,'里別'),(20,'分類'),(21,'來源')] %}<label class="luna-check"><input type="checkbox" data-column-setting="client-table" data-column-index="{{ index }}">{{ label }}</label>{% endfor %}</div>
+
+  <form id="client-filter" class="luna-case-filter" method="get">
+    <label class="filter-case">案號<input name="case_no" value="{{ filters.get('case_no','') }}" placeholder="輸入案號"></label>
+    <label class="filter-ministry">衛福案號<input name="ministry_case_no" value="{{ filters.get('ministry_case_no','') }}" placeholder="請輸入衛福案號"></label>
+    <label class="filter-name">姓名關鍵字<input name="name" value="{{ filters.get('name','') }}" placeholder="直接輸入姓名文字查詢，免選候選人"></label>
+    <label class="filter-id">身分證字號<input name="id_no" value="{{ filters.get('id_no','') }}" placeholder="請輸入身分證字號"></label>
+    <label class="filter-phone">電話<input name="phone" value="{{ filters.get('phone','') }}" placeholder="請輸入電話"></label>
+    <label class="filter-welfare">福利身份別<select name="welfare_type"><option value="">全部</option>{% for value in ['第一類','第二類','第三類'] %}<option value="{{ value }}" {{ 'selected' if filters.get('welfare_type')==value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label class="filter-cms">CMS等級<select name="cms_level"><option value="">全部</option>{% for i in range(1,9) %}<option value="第{{ i }}級" {{ 'selected' if filters.get('cms_level')=='第' ~ i ~ '級' }}>第{{ i }}級</option>{% endfor %}</select></label>
+    <label class="filter-gender">性別<select name="gender"><option value="">全部</option><option value="女性" {{ 'selected' if filters.get('gender')=='女性' }}>女性</option><option value="男性" {{ 'selected' if filters.get('gender')=='男性' }}>男性</option></select></label>
+    <label class="filter-age">年齡<span class="range-fields"><input type="number" name="age_from" min="0" max="130" value="{{ filters.get('age_from','') }}"><i>～</i><input type="number" name="age_to" min="0" max="130" value="{{ filters.get('age_to','') }}"></span></label>
+    <label class="filter-status">狀態<select name="status"><option value="全部" {{ 'selected' if filters.get('status')=='全部' }}>全部</option>{% for value in ['服務中','暫停','結案'] %}<option value="{{ value }}" {{ 'selected' if filters.get('status','服務中')==value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label class="filter-supervisor">督導員<select name="supervisor"><option value="">選擇督導員</option>{% for value in supervisors %}<option value="{{ value }}" {{ 'selected' if filters.get('supervisor')==value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label class="filter-deputy">副督導<select name="deputy_supervisor"><option value="">選擇副督導</option>{% for value in supervisors %}<option value="{{ value }}" {{ 'selected' if filters.get('deputy_supervisor')==value }}>{{ value }}</option>{% endfor %}</select></label>
+    <label class="filter-worker">主責居服員<select name="main_worker_id"><option value="">選擇主責居服員</option>{% for employee in worker_options %}<option value="{{ employee.id }}" {{ 'selected' if filters.get('main_worker_id') == employee.id|string }}>{{ employee.name }}</option>{% endfor %}</select></label>
+    <label class="filter-city">居住縣市<input name="city" value="{{ filters.get('city','') }}" placeholder="輸入居住縣市"></label>
+    <label class="filter-district">居住區域<input name="district" value="{{ filters.get('district','') }}" placeholder="輸入居住區域"></label>
+    <label class="filter-village">里別<input name="village" value="{{ filters.get('village','') }}" placeholder="輸入里別"></label>
+    <label class="filter-category">分類<input name="category" value="{{ filters.get('category','') }}" placeholder="請輸入或選擇分類"></label>
+    <label class="filter-source">來源<input name="source" value="{{ filters.get('source','') }}" placeholder="請輸入或選擇來源"></label>
+    <label class="filter-start">服務開始日期<span class="range-fields"><input type="date" name="service_start_from" value="{{ filters.get('service_start_from','') }}"><i>～</i><input type="date" name="service_start_to" value="{{ filters.get('service_start_to','') }}"></span></label>
+    <label class="filter-end">服務結束日期<span class="range-fields"><input type="date" name="service_end_from" value="{{ filters.get('service_end_from','') }}"><i>～</i><input type="date" name="service_end_to" value="{{ filters.get('service_end_to','') }}"></span></label>
+    <div class="case-filter-actions"><button class="btn ghost" type="button" data-toggle-target="client-common-filter">★ 常用篩選⌄</button><button class="btn ghost" type="button" data-toggle-target="client-columns">⚙ 篩選設定</button><button class="btn">⌕ 查詢</button><a class="btn ghost" href="{{ url_for('clients') }}">⌫ 清除</a></div>
+  </form>
+  <div id="client-common-filter" class="luna-inline-drawer client-quick-filters" hidden><strong>常用篩選</strong><a class="btn ghost sm" href="{{ url_for('clients', status='服務中') }}">服務中</a><a class="btn ghost sm" href="{{ url_for('clients', status='暫停') }}">暫停</a><a class="btn ghost sm" href="{{ url_for('clients', status='結案') }}">結案</a><a class="btn ghost sm" href="{{ url_for('clients', status='全部', service_start_from=today.replace(day=1)) }}">本月新增</a><a class="btn ghost sm" href="{{ url_for('clients', mine=1) }}">我的個案</a></div>
+  {% if active_filters %}<div class="active-filter-chips"><span>已套用：</span>{% for item in active_filters %}<a href="{{ item.url }}">{{ item.label }}：{{ item.value }} ×</a>{% endfor %}</div>{% endif %}
+  <div class="case-result-count">查詢結果：<strong>{{ pagination.total }}</strong> 筆</div>
+
+  <form method="post" action="{{ url_for('clients_bulk_supervisor') }}" data-selection-form>
+    <div class="selection-toolbar" data-selection-bar hidden><strong>已選 <span data-selected-count>0</span> 位個案</strong><button class="btn gold" type="button" data-toggle-target="client-supervisor">設定主責督導</button><button class="btn" type="button" data-toggle-target="client-bulk-status">變更服務狀態</button><button class="btn ghost" type="button" data-clear-selection>取消選取</button></div>
+    <div id="client-supervisor" class="luna-inline-drawer friendly-drawer" hidden><label>新的主責督導<select name="main_supervisor" required data-drawer-control disabled><option value="">請選擇在職督導</option>{% for name in supervisors %}<option>{{ name }}</option>{% endfor %}</select></label><button class="btn gold" data-drawer-control disabled>套用至已選個案</button></div>
+    <div id="client-bulk-status" class="luna-inline-drawer friendly-drawer" hidden><label>新狀態<select name="status" required data-drawer-control disabled><option value="">請選擇</option><option>服務中</option><option>暫停</option>{% if current_user.role=='管理員' %}<option>結案</option>{% endif %}</select></label><label>生效日<input type="date" name="start_date" value="{{ today }}" required data-drawer-control disabled></label><label>原因<input name="reason" placeholder="暫停或結案時必填" data-drawer-control disabled></label><label>備註<input name="notes" data-drawer-control disabled></label><button class="btn" formaction="{{ url_for('clients_bulk_status') }}" data-drawer-control disabled>套用狀態</button></div>
+    <div class="luna-subtoolbar case-selection-tools"><button class="btn ghost" type="button" data-select-all>全選</button><button class="btn info" type="button" data-toggle-target="client-compare">照管分配比對（0）</button></div>
+    <div id="client-compare" class="luna-inline-drawer" hidden>目前沒有待比對的照管分配資料。</div>
+    <div class="table-scroll-proxy" data-scroll-proxy-for="client-table-scroll" aria-label="個案列表上方水平捲軸"><div></div></div>
+    <div id="client-table-scroll" class="table-scroll luna-table-wrap client-table-wrap" role="region" aria-label="居服個案列表，可上下及左右捲動" tabindex="0">
+      <table id="client-table" class="luna-data-table client-table">
+        <thead><tr>
+          <th class="check-col"><input type="checkbox" data-check-all aria-label="選取本頁全部個案"></th><th class="index-col"></th>
+          <th><a href="{{ sort_urls.case_no }}">案號{% if sort_key=='case_no' %} {{ '↓' if direction=='desc' else '↑' }}{% endif %}</a><input name="table_case_no" placeholder="輸入案號" data-table-filter-column="2"></th>
+          <th>衛福案號<input name="table_ministry_case_no" placeholder="輸入衛福案號" data-table-filter-column="3"></th>
+          <th><a href="{{ sort_urls.name }}">姓名{% if sort_key=='name' %} {{ '↓' if direction=='desc' else '↑' }}{% endif %}</a><input name="table_name" placeholder="輸入姓名" data-table-filter-column="4"></th>
+          <th>快捷</th><th>身分證字號<input name="table_id_no" placeholder="輸入身分證字號" data-table-filter-column="6"></th>
+          <th>性別<select name="table_gender" data-table-filter-column="7"><option value="">選擇性別</option><option>女性</option><option>男性</option></select></th>
+          <th>福利身份別<select name="table_welfare" data-table-filter-column="8"><option value="">選擇福利身份別</option><option>第一類</option><option>第二類</option><option>第三類</option></select></th>
+          <th><a href="{{ sort_urls.cms_level }}">CMS等級{% if sort_key=='cms_level' %} {{ '↓' if direction=='desc' else '↑' }}{% endif %}</a><select name="table_cms" data-table-filter-column="9"><option value="">選擇CMS等級</option>{% for i in range(1,9) %}<option>第{{ i }}級</option>{% endfor %}</select></th>
+          <th>生日</th><th>年齡</th><th>電話</th><th><a href="{{ sort_urls.supervisor }}">督導員{% if sort_key=='supervisor' %} {{ '↓' if direction=='desc' else '↑' }}{% endif %}</a></th><th>副督導</th><th>主責居服員</th><th><a href="{{ sort_urls.service_start }}">服務開始日期{% if sort_key=='service_start' %} {{ '↓' if direction=='desc' else '↑' }}{% endif %}</a></th><th>服務結束日期</th><th><a href="{{ sort_urls.status }}">狀態{% if sort_key=='status' %} {{ '↓' if direction=='desc' else '↑' }}{% endif %}</a></th>
+          <th>居住區域<input name="table_district" placeholder="輸入居住地" data-table-filter-column="19"></th><th>里別<input name="table_village" placeholder="輸入里別" data-table-filter-column="20"></th><th>分類<input name="table_category" placeholder="輸入分類" data-table-filter-column="21"></th><th>來源<input name="table_source" placeholder="輸入個案來源" data-table-filter-column="22"></th><th>支付基準</th>
+        </tr></thead>
+        <tbody>{% for client in clients %}{% set p=client.profile %}<tr>
+          <td><input type="checkbox" name="selected" value="{{ client.id }}" data-row-check aria-label="選取 {{ client.name }}"></td><td>{{ loop.index + (pagination.page-1)*pagination.per_page }}</td>
+          <td>{{ client.case_no }}</td><td>{{ p.ministry_case_no if p else '' }}</td><td><a class="record-link" href="{{ url_for('client_detail', item_id=client.id) }}">{{ client.name }}</a></td><td><a class="schedule-shortcut" href="{{ url_for('client_detail', item_id=client.id, tab='schedule') }}">▦ 班表</a></td><td>{{ client.id_no }}</td><td>{{ client.gender }}</td><td>{{ p.welfare_type if p else '' }}</td><td>{{ client.cms_level }}</td>
+          <td>{{ p.birth_date if p and p.birth_date else '' }}</td><td>{{ ((today-p.birth_date).days//365) if p and p.birth_date else '' }}{% if p and p.birth_date %}歲{% endif %}</td><td>{{ client.phone }}</td><td>{{ client.main_supervisor }}</td><td>{{ client.deputy_supervisor }}</td><td>{{ main_workers[client.id].name if client.id in main_workers else '—' }}</td><td>{{ client.service_start }}</td><td>{{ p.service_end if p and p.service_end else '' }}</td><td>{{ client.status }}</td><td>{{ p.district if p else '' }}</td><td>{{ p.village if p else '' }}</td><td>{{ p.category if p else '' }}</td><td>{{ p.source if p else '' }}</td><td>{{ payment_basis.get(client.id, '一般價') }}</td>
+        </tr>{% else %}<tr><td colspan="24" class="empty-state"><strong>找不到符合條件的個案</strong><span>請調整搜尋條件，或清除篩選後再試。</span></td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <div class="luna-pagination"><span>共 {{ pagination.total }} 筆，第 {{ pagination.page }}／{{ pagination.pages or 1 }} 頁</span><div>{% if prev_url %}<a href="{{ prev_url }}">‹ 上一頁</a>{% endif %}{% if next_url %}<a href="{{ next_url }}">下一頁 ›</a>{% endif %}</div><label>每頁<select name="per_page" form="client-filter" onchange="this.form.submit()"><option value="10" {{ 'selected' if per_page==10 }}>10</option><option value="25" {{ 'selected' if per_page==25 }}>25</option><option value="50" {{ 'selected' if per_page==50 }}>50</option><option value="100" {{ 'selected' if per_page==100 }}>100</option></select></label></div>
+  </form>
+</section>
+{% endblock %}

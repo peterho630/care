@@ -1,0 +1,28 @@
+<div class="client-page-heading-tools" aria-label="個案快速切換">
+  <select aria-label="常用篩選"><option>常用篩選</option></select>
+  <select aria-label="選擇姓名" onchange="if(this.value) location.href=this.value">
+    <option value="">選擇姓名</option>
+    {% for option_client in client_options %}<option value="{{ url_for('client_detail', item_id=option_client.id) }}" {{ 'selected' if option_client.id == client.id }}> {{ option_client.name }}</option>{% endfor %}
+  </select>
+</div>
+<nav class="tabs detail-tabs client-detail-tabs {{ 'detail-new' if active_section in ['regular-evaluation','health','service-times','medical-recommendation','tocc-record','family-ecology-map','audit'] else 'detail-classic' }}" data-section="{{ active_section }}" aria-label="個案資料分頁">
+  {% set plan_view_arg = request.args.get('plan_view') %}{% set plan_view_valid = plan_view_arg in ['current', 'history', 'annual'] %}
+  <a class="{{ 'active' if active_section=='basic' }}" href="{{ url_for('client_detail', item_id=client.id) }}">基本資料</a>
+  <details class="client-plan-menu care-plan-menu"><summary class="{{ 'active' if active_section=='plan' }}">照顧計畫 ▾</summary><div>
+  <a class="{{ 'active' if active_section=='plan' and plan_view_arg=='current' }}" href="{{ url_for('client_detail', item_id=client.id, tab='plan', plan_view='current') }}">目前照顧計畫</a>
+  <a class="{{ 'active' if active_section=='plan' and plan_view_arg=='history' }}" href="{{ url_for('client_detail', item_id=client.id, tab='plan', plan_view='history') }}">歷史紀錄</a>
+  <a class="{{ 'active' if active_section=='plan' and plan_view_arg=='annual' }}" href="{{ url_for('client_detail', item_id=client.id, tab='plan', plan_view='annual') }}">每年額度設定</a>
+  </div></details>
+  <a class="{{ 'active' if active_section=='regular-evaluation' }}" href="{{ url_for('client_documents', item_id=client.id, kind='regular-evaluation') }}">定期評估表單</a>
+  <a class="{{ 'active' if active_section=='records' }}" href="{{ url_for('client_detail', item_id=client.id, tab='records') }}">服務紀錄</a>
+  <a class="{{ 'active' if active_section=='status' }}" href="{{ url_for('client_detail', item_id=client.id, tab='status') }}">暫停 / 結案</a>
+  <a class="{{ 'active' if active_section=='schedule' }}" href="{{ url_for('client_detail', item_id=client.id, tab='schedule') }}">個案班表</a>
+  <a class="{{ 'active' if active_section=='health' }}" href="{{ url_for('client_detail', item_id=client.id, tab='health') }}">生理量測</a>
+  <a class="{{ 'active' if active_section=='care-evaluation' }}" href="{{ url_for('client_documents', item_id=client.id, kind='care-evaluation') }}">居服評鑑表單</a>
+  <a class="{{ 'active' if active_section=='worker-record' }}" href="{{ url_for('client_documents', item_id=client.id, kind='worker-record') }}">居服員工作紀錄表</a>
+  <a class="{{ 'active' if active_section=='service-times' }}" href="{{ url_for('client_service_times', item_id=client.id) }}">個人化服務時間</a>
+  <a class="{{ 'active' if active_section=='medical-recommendation' }}" href="{{ url_for('client_documents', item_id=client.id, kind='medical-recommendation') }}">醫事意見表</a>
+  <a class="{{ 'active' if active_section=='tocc-record' }}" href="{{ url_for('client_documents', item_id=client.id, kind='tocc-record') }}">TOCC紀錄</a>
+  <a class="{{ 'active' if active_section=='family-ecology-map' }}" href="{{ url_for('client_documents', item_id=client.id, kind='family-ecology-map') }}">家系圖/生態圖</a>
+  <a class="{{ 'active' if active_section=='audit' }}" href="{{ url_for('client_detail', item_id=client.id, tab='audit') }}">異動紀錄</a>
+</nav>

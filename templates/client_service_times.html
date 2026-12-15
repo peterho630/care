@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block page_title %}<span class="client-title-prefix">居家服務 - 個案</span> <span class="client-title-name">{{ client.name }}</span>{% endblock %}
+{% block content %}
+{% set active_section='service-times' %}{% include '_client_detail_nav.html' %}
+<section class="panel">
+  <div class="panel-head"><h2>個人化服務時間</h2><button type="button" class="btn info" onclick="this.closest('section').querySelectorAll('tbody input,tbody button').forEach(n=>n.disabled=false);this.hidden=true">編輯</button></div>
+  <table class="service-time-table detail-filter"><thead><tr><th>編號<input data-table-filter-column="0" aria-label="篩選編號"></th><th>照顧組合<input data-table-filter-column="1" aria-label="篩選照顧組合"></th><th>預設時間（分）</th><th>個人化時間（分）</th><th>綁定服務時間</th><th>備註</th><th></th></tr></thead><tbody>
+  {% for item in items %}{% set row=custom.get(item.id) %}{% set form_id='service-time-' ~ item.id %}<tr><td>{{ item.code }}</td><td>{{ item.name }}</td><td>{{ item.unit_minutes }}</td><td><input disabled form="{{ form_id }}" type="number" name="minutes" min="1" value="{{ row.minutes if row else item.unit_minutes }}"></td><td><input disabled form="{{ form_id }}" type="checkbox" name="bind_service_time" {{ 'checked' if row and row.bind_service_time }}></td><td><input disabled form="{{ form_id }}" name="notes" value="{{ row.notes if row else '' }}"></td><td class="actions"><form id="{{ form_id }}" method="post"><input type="hidden" name="service_item_id" value="{{ item.id }}"><button disabled class="btn sm info">儲存</button></form>{% if row %}<form method="post" action="{{ url_for('client_service_time_reset',item_id=client.id,service_item_id=item.id) }}" onsubmit="return confirm('確定恢復機構預設時間？')"><button disabled class="btn sm ghost">恢復預設</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="7" class="empty-state">尚無啟用中的服務項目</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>登入｜i 照護</title><link rel="stylesheet" href="{{ url_for('static', filename='css/care.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/luna.css') }}"></head>
+<body class="luna-login-page">
+  <header class="luna-navbar login-navbar"><div class="luna-brand"><svg class="luna-mark" viewBox="0 0 58 36" aria-hidden="true"><path d="M17 31C8 31 3 27 3 21c0-6 5-10 11-10C17 4 22 1 28 4c4 2 6 5 6 9 2-2 5-3 8-2 7 1 11 5 10 11-1 6-6 9-14 9H17Z" fill="currentColor"/></svg><strong>i 照護</strong></div></header>
+  <main class="luna-login-wrap">
+    <section class="luna-login-card">
+      <h1>系統登入</h1><p>請輸入帳號與密碼</p>
+      {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>帳號<input name="username" required autocomplete="username"></label><label>密碼<input name="password" type="password" required autocomplete="current-password"></label><button class="btn full" type="submit">登入</button></form>
+    </section>
+  </main>
+</body></html>

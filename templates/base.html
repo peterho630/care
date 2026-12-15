@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}i 照護{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/care.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/luna.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/modules.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/lists-reports.css') }}">
+</head>
+<body class="luna-body">
+  <header class="luna-navbar">
+    <div class="luna-brand-group">
+      <a class="luna-brand" href="{{ url_for('clients') }}" aria-label="i 照護首頁">
+        <svg class="luna-mark" viewBox="0 0 58 36" aria-hidden="true"><path d="M17 31C8 31 3 27 3 21c0-6 5-10 11-10C17 4 22 1 28 4c4 2 6 5 6 9 2-2 5-3 8-2 7 1 11 5 10 11-1 6-6 9-14 9H17Z" fill="currentColor"/><path d="M28 8c-1 7-5 12-12 16M31 11c2 6 6 10 12 12" fill="none" stroke="#338060" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <strong>i 照護</strong>
+      </a>
+      <a id="renbao-sync-trigger" class="renbao-sync-link" href="{{ url_for('renbao_sync') }}" title="從已登入的仁寶頁面同步資料">↻ 仁寶同步</a>
+    </div>
+    <div class="luna-account">
+      <span class="institution-name">{{ institution.name if institution else '示範機構' }}</span>
+      <details class="account-menu"><summary>{{ current_user.name }} <span aria-hidden="true">⌄</span></summary><div><span>{{ current_user.role }}</span><form method="post" action="{{ url_for('logout') }}"><button type="submit">登出</button></form></div></details>
+      <a class="notification-link" href="{{ url_for('messages') }}" aria-label="{{ unread_count }} 則未讀訊息">&#128276;<b>{{ unread_count }}</b></a>
+    </div>
+  </header>
+
+  <aside id="primary-sidebar" class="side luna-sidebar">
+    <nav aria-label="主要功能">
+      <span class="nav-group folder">我的專區</span>
+      <a class="{{ 'active' if active_menu == 'personal-calendar' else '' }}" {{ 'aria-current=page' if active_menu == 'personal-calendar' }} href="{{ url_for('calendar_events', section='personal') }}">行事曆</a>
+      <span class="nav-group folder">居服系統</span>
+      <a class="{{ 'active' if active_menu == 'clients' else '' }}" href="{{ url_for('clients') }}">個案</a>
+      <a class="{{ 'active' if active_menu == 'dashboard' else '' }}" href="{{ url_for('dashboard') }}">儀表板</a>
+      <a class="{{ 'active' if active_menu == 'schedules' else '' }}" href="{{ url_for('schedules') }}">總班表</a>
+      <a class="{{ 'active' if active_menu == 'location' else '' }}" href="{{ url_for('location_manager') }}" target="_blank" rel="noopener" aria-label="地理位置管理（另開新視窗）">地理位置管理</a>
+      <a class="{{ 'active' if active_menu == 'visits' else '' }}" href="{{ url_for('visit_records') }}">督導訪視紀錄總表</a>
+      <a class="{{ 'active' if active_menu == 'health' else '' }}" href="{{ url_for('health_records', record_type='covid') }}">防疫紀錄</a>
+      <span class="nav-group folder">通用服務</span>
+      <a class="{{ 'active' if active_menu == 'reminders' else '' }}" href="{{ url_for('form_reminders') }}">表單提醒</a>
+      <a class="{{ 'active' if active_menu == 'forms' else '' }}" href="{{ url_for('form_overview') }}">表單總覽</a>
+      <a class="{{ 'active' if active_menu == 'contracts' else '' }}" href="{{ url_for('contracts') }}">合約管理</a>
+      <a class="{{ 'active' if active_menu == 'settings' else '' }}" href="{{ url_for('settings') }}">服務機構設定</a>
+      <a class="{{ 'active' if active_menu == 'employees' else '' }}" href="{{ url_for('employees') }}">員工管理</a>
+      <a class="{{ 'active' if active_menu == 'attendance' else '' }}" href="{{ url_for('attendance') }}">差勤管理</a>
+      <a class="{{ 'active' if active_menu == 'institution-calendar' else '' }}" href="{{ url_for('calendar_events') }}">行事曆管理</a>
+      <a class="{{ 'active' if active_menu == 'interviews' else '' }}" href="{{ url_for('interviews') }}">面試者管理</a>
+      <a class="{{ 'active' if active_menu == 'messages' else '' }}" href="{{ url_for('messages') }}">訊息管理</a>
+      <a class="{{ 'active' if active_menu == 'service-items' else '' }}" href="{{ url_for('service_items') }}">服務項目管理</a>
+      <a class="{{ 'active' if active_menu == 'payroll' else '' }}" href="{{ url_for('payroll') }}">薪資管理</a>
+      <a class="{{ 'active' if active_menu == 'reports' else '' }}" href="{{ url_for('reports') }}">分析報表</a>
+      <a class="{{ 'active' if active_menu == 'evaluations' else '' }}" href="{{ url_for('evaluations') }}">機構評鑑</a>
+      <a class="{{ 'active' if active_menu == 'parameters' else '' }}" href="{{ url_for('parameters') }}">機構參數設定</a>
+      <span class="nav-group folder">機構儀表板</span>
+      <a class="{{ 'active' if active_menu == 'analytics-enterprise-overview' else '' }}" href="{{ url_for('analytics', view='enterprise-overview') }}">企業總覽</a>
+      <a class="{{ 'active' if active_menu == 'analytics-employee-overview' else '' }}" href="{{ url_for('analytics', view='employee-overview') }}">員工總覽</a>
+      <a class="{{ 'active' if active_menu == 'analytics-case-overview' else '' }}" href="{{ url_for('analytics', view='case-overview') }}">個案總覽</a>
+      <a class="{{ 'active' if active_menu == 'analytics-operation-trends' else '' }}" href="{{ url_for('analytics', view='operation-trends') }}">營運趨勢</a>
+      <a class="{{ 'active' if active_menu == 'analytics-operation-analysis' else '' }}" href="{{ url_for('analytics', view='operation-analysis') }}">營運分析</a>
+      <a href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=RIq4Cznl8kS5tpfCVIs6Qm3Xta52KVZElT-8G3erm49UN1BVVUg1VzRPMjE0NkNONUtBWkFCNEpWTy4u" target="_blank" rel="noopener noreferrer">居服系統課程報名</a>
+      <a href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=RIq4Cznl8kS5tpfCVIs6Qm3Xta52KVZElT-8G3erm49UQjI4TDBTMjNMS0tMWldEVUo4N0RHUk1MNy4u" target="_blank" rel="noopener noreferrer">日照系統課程報名</a>
+    </nav>
+    <div class="side-footer"><a href="https://luna.compal-health.com/release" target="_blank" rel="noopener noreferrer">操作手冊</a><a href="https://luna.compal-health.com/release/note" target="_blank" rel="noopener noreferrer">功能新增與優化</a><a href="https://luna.compal-health.com/documentCenter" target="_blank" rel="noopener noreferrer">文件下載專區</a><a href="https://luna.compal-health.com/policies/iCare/privacy.html" target="_blank" rel="noopener noreferrer">隱私權</a></div>
+  </aside>
+  <button class="sidebar-toggle" type="button" aria-label="收合選單" aria-controls="primary-sidebar" aria-expanded="true">‹</button>
+
+  <main class="main luna-content">
+    {% block page_heading %}<header class="page-heading">
+      <h1>{% block page_title %}居服管理{% endblock %}</h1>
+      <p>{% block page_subtitle %}{% endblock %}</p>
+    </header>{% endblock %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="flash-wrap" role="status" aria-live="polite">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+    <footer class="luna-footer">© 2026 {{ institution.name if institution else 'i 照護' }}．保留一切權利。</footer>
+  </main>
+  <script src="{{ url_for('static', filename='js/care.js') }}"></script>
+</body>
+</html>

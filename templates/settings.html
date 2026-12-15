@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block page_title %}服務機構設定{% endblock %}
+{% block content %}
+{% set sections=[('basic','基本資料'),('roles','員工權限與角色設定'),('system','系統串接'),('survey','滿意度調查QRCode設定'),('invoice','發票管理')] %}
+<div class="tabs detail-tabs settings-tabs" data-tabs>
+  {% for key,label in sections %}<a class="{{ 'active' if key==selected_section }}" href="#{{ key }}" data-tab-target="{{ key }}">{{ label }}</a>{% endfor %}
+</div>
+<div class="settings-page">
+  <form id="basic" class="settings-panel tab-panel" method="post" data-edit-form {{ 'hidden' if selected_section!='basic' }}>
+    <input type="hidden" name="section" value="basic">
+    <div class="settings-toolbar"><button class="btn gold" type="button" data-enable-edit>編輯</button><button class="btn" type="submit" data-save-edit hidden>儲存</button></div>
+    <div class="settings-grid">
+      <label>簡稱<input name="short_name" disabled value="{{ values.get(('basic_extra','short_name'),'') }}"></label>
+      <label class="span-2">全名<input name="name" disabled required value="{{ inst.name }}"></label>
+      <label>電話<input name="phone" disabled value="{{ inst.phone }}"></label>
+      <label class="span-2">地址<input name="address" disabled value="{{ inst.address }}"></label>
+      <label>統一編號<input name="tax_id" disabled value="{{ inst.tax_id }}"></label>
+      <label>傳真<input name="fax" disabled value="{{ values.get(('basic_extra','fax'),'') }}"></label>
+      <label>許可證字號<input name="license_no" disabled value="{{ values.get(('basic_extra','license_no'),'') }}"></label>
+      <label>縣市<input name="city" disabled value="{{ values.get(('basic_extra','city'),'') }}"></label>
+      <label>機構核定服務人數<input type="number" name="capacity" disabled value="{{ values.get(('basic_extra','capacity'),'0') }}"></label>
+      <label class="span-2">員工分類<input name="employee_categories" disabled value="{{ values.get(('basic_extra','employee_categories'),'') }}"></label>
+      <label class="span-2">個案分類<input name="client_categories" disabled value="{{ values.get(('basic_extra','client_categories'),'') }}"></label>
+      <label class="span-2">個案來源<input name="client_sources" disabled value="{{ values.get(('basic_extra','client_sources'),'') }}"></label>
+    </div>
+    <h2>匯款帳戶設定</h2>
+    <div class="settings-grid">
+      <label>匯款銀行<input name="bank_name" disabled value="{{ values.get(('basic_extra','bank_name'),'') }}"></label>
+      <label>帳戶號碼<input name="bank_account" disabled value="{{ values.get(('basic_extra','bank_account'),'') }}"></label>
+      <label>分行名稱<input name="bank_branch" disabled value="{{ values.get(('basic_extra','bank_branch'),'') }}"></label>
+      <label>戶名<input name="bank_owner" disabled value="{{ values.get(('basic_extra','bank_owner'),inst.name) }}"></label>
+    </div>
+    <h2>居服系統</h2>
+    <div class="settings-grid">
+      <label>閒置登出時間（分）<input type="number" name="idle_minutes" disabled value="{{ inst.idle_minutes }}"></label>
+      <label>員工轉場時間（分）<input type="number" name="transfer_minutes" disabled value="{{ inst.transfer_minutes }}"></label>
+      <label>B碼服務時間（分）<input type="number" name="b_minutes" disabled value="{{ values.get(('service','b_minutes'),'30') }}"></label>
+      <label>G碼服務時間（分）<input type="number" name="g_minutes" disabled value="{{ values.get(('service','g_minutes'),'120') }}"></label>
+      <label>S碼服務時間（分）<input type="number" name="s_minutes" disabled value="{{ values.get(('service','s_minutes'),'30') }}"></label>
+      <label>C碼服務時間（分）<input type="number" name="c_minutes" disabled value="{{ values.get(('service','c_minutes'),'30') }}"></label>
+      <label>服務未遇處理費<input type="number" name="no_show_fee" disabled value="{{ values.get(('service','no_show_fee'),'0') }}"></label>
+      <label>中央紀錄切割模式<select name="split_mode" disabled>{% for value in ['每筆服務項目切','依班表切'] %}<option {{ 'selected' if values.get(('service','split_mode'),'每筆服務項目切')==value }}>{{ value }}</option>{% endfor %}</select></label>
+      <label>起訖時間<select name="time_source" disabled>{% for value in ['排班時間','打卡時間'] %}<option {{ 'selected' if values.get(('service','time_source'),'排班時間')==value }}>{{ value }}</option>{% endfor %}</select></label>
+      <label>匯出檔案格式<select name="export_format" disabled>{% for value in ['Excel 活頁簿 (*.xlsx)','Excel 97-2003 活頁簿 (*.xls)'] %}<option {{ 'selected' if values.get(('service','export_format'),'Excel 活頁簿 (*.xlsx)')==value }}>{{ value }}</option>{% endfor %}</select></label>
+    </div>
+  </form>
+
+  <form id="roles" class="settings-panel tab-panel" method="post" {{ 'hidden' if selected_section!='roles' }}>
+    <input type="hidden" name="section" value="roles"><h2>員工權限與角色設定</h2>
+    <div class="permission-grid"><strong>角色</strong><strong>個案</strong><strong>員工</strong><strong>班表</strong><strong>報表</strong><strong>設定</strong>{% for role in roles %}<span>{{ role }}</span>{% for feature in ['clients','employees','schedules','reports','settings'] %}{% set key=role ~ ':' ~ feature %}<label class="check"><input type="hidden" name="checkbox_keys" value="{{ key }}"><input type="checkbox" name="{{ key }}" {{ 'checked' if values.get(('roles',key),values.get(('roles',role ~ ':payroll'),'on') if feature=='reports' else 'on')=='on' }}>允許</label>{% endfor %}{% endfor %}</div>
+    <button class="btn gold">儲存權限</button>
+  </form>
+
+  <form id="system" class="settings-panel tab-panel" method="post" {{ 'hidden' if selected_section!='system' }}>
+    <input type="hidden" name="section" value="system"><h2>系統串接</h2><div class="settings-grid">
+      <label>中央系統機構代碼<input name="central_code" value="{{ values.get(('system','central_code'),'') }}"></label>
+      <label class="span-2">API 網址<input name="api_url" value="{{ values.get(('system','api_url'),'') }}"></label>
+      <label>照顧平台帳號<input name="care_platform_account" value="{{ values.get(('system','care_platform_account'),'') }}"></label>
+      <label>同步頻率（分）<input type="number" name="sync_minutes" value="{{ values.get(('system','sync_minutes'),'30') }}"></label>
+    </div><button class="btn gold">儲存串接設定</button>
+  </form>
+
+  <form id="survey" class="settings-panel tab-panel" method="post" {{ 'hidden' if selected_section!='survey' }}>
+    <input type="hidden" name="section" value="survey"><h2>滿意度調查QRCode設定</h2><div class="settings-grid">
+      <label>調查名稱<input name="name" value="{{ values.get(('survey','name'),'服務滿意度調查') }}"></label>
+      <label class="span-2">調查連結<input type="url" name="url" value="{{ values.get(('survey','url'),'') }}"></label>
+      <label class="span-2">說明<textarea name="description">{{ values.get(('survey','description'),'') }}</textarea></label>
+    </div><button class="btn gold">儲存調查設定</button>
+  </form>
+
+  <form id="invoice" class="settings-panel tab-panel" method="post" {{ 'hidden' if selected_section!='invoice' }}>
+    <input type="hidden" name="section" value="invoice"><h2>發票管理</h2><div class="settings-grid">
+      <label>發票抬頭<input name="title" value="{{ values.get(('invoice','title'),inst.name) }}"></label>
+      <label>發票字軌<input name="track" value="{{ values.get(('invoice','track'),'') }}"></label>
+      <label>匯款銀行<input name="bank" value="{{ values.get(('invoice','bank'),'') }}"></label>
+      <label>帳戶號碼<input name="account" value="{{ values.get(('invoice','account'),'') }}"></label>
+      <label class="span-2">列印備註<textarea name="note">{{ values.get(('invoice','note'),'') }}</textarea></label>
+    </div><button class="btn gold">儲存發票設定</button>
+  </form>
+</div>
+{% endblock %}

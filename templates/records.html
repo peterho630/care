@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block page_title %}服務紀錄{% endblock %}
+{% block content %}
+<section class="panel"><div class="panel-head"><h2>已完成服務</h2><a class="btn" href="{{ url_for('reports') }}">匯出報表</a></div><div class="luna-table-wrap"><table><thead><tr><th>日期</th><th>時間</th><th>個案</th><th>服務人員</th><th>項目</th><th>分鐘</th><th>狀態</th></tr></thead><tbody>{% for r in records %}<tr><td>{{ r.service_date }}</td><td>{{ r.checkin_time.strftime('%H:%M') }}-{{ r.checkout_time.strftime('%H:%M') }}</td><td>{{ r.client.name }}</td><td>{{ r.employee.name }}</td><td>{{ r.service_item.code }}</td><td>{{ r.minutes }}</td><td><span class="tag">{{ r.status }}</span></td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

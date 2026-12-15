@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block page_title %}居家服務 - 個案 {{ client.name if client.id else '新增' }}{% endblock %}
+{% block content %}
+{% if client.id %}<div class="edit-context"><a href="{{ url_for('client_detail', item_id=client.id) }}">← 返回 {{ client.name }} 詳細資料</a><span>目前狀態：<b class="status-badge status-{{ 'service' if client.status=='服務中' else 'paused' if client.status=='暫停' else 'closed' }}">{{ client.status }}</b></span></div>{% endif %}
+<form method="post" class="luna-edit-form" data-dirty-form>
+  {% if form_errors %}<div class="form-error-summary" role="alert"><strong>請修正以下內容後再儲存：</strong><ul>{% for error in form_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="edit-toolbar sticky-save"><div><strong>{{ '編輯個案' if client.id else '建立新個案' }}</strong><small>標示 * 的欄位為必填；服務狀態請由狀態頁變更。</small></div><button class="btn gold" type="submit">✓ 儲存</button><a class="btn ghost" href="{{ url_for('client_detail', item_id=client.id) if client.id else url_for('clients') }}">取消</a></div>
+  <section class="panel edit-meta-grid">
+    <label>案號 *<input name="case_no" required value="{{ request.form.get('case_no', client.case_no or '') }}" aria-describedby="case-no-help"><small id="case-no-help">每位個案不可重複。</small></label>
+    <label>衛福案號<input name="ministry_case_no" value="{{ profile.ministry_case_no or '' }}"></label>
+    <label>分類<input name="category" value="{{ profile.category or '' }}" placeholder="請輸入其他個案分類"></label>
+    <label>來源<input name="source" value="{{ profile.source or '' }}" placeholder="請輸入其他個案來源"></label>
+    <label>特殊註記（姓名後方加註 *）<input name="notes" value="{{ client.notes or '' }}"></label>
+  </section>
+  <section class="panel edit-section"><h2>案主基本資料</h2><div class="edit-fields">
+    <label>姓名 *<input name="name" required value="{{ request.form.get('name', client.name or '') }}"></label><label>性別<select name="gender"><option value="">請選取</option><option value="女性" {{ 'selected' if request.form.get('gender', client.gender) in ['女','女性'] }}>女性</option><option value="男性" {{ 'selected' if request.form.get('gender', client.gender) in ['男','男性'] }}>男性</option></select></label>
+    <label>身分證字號<input name="id_no" value="{{ request.form.get('id_no', client.id_no or '') }}" autocomplete="off"><small>輸入後會自動轉大寫並檢查重複。</small></label><label>電話<input name="phone" value="{{ request.form.get('phone', client.phone or '') }}" inputmode="tel"></label>
+    <label class="span-2">生日<input type="date" name="birth_date" value="{{ profile.birth_date or '' }}"></label><label>身高（cm）<input type="number" name="height" value="{{ profile.height or '' }}"></label><label>體重（kg）<input type="number" name="weight" value="{{ profile.weight or '' }}"></label>
+    <label>小腿圍（cm）<input type="number" name="calf_size" value="{{ profile.calf_size or '' }}"></label><label>福利身份別<input name="welfare_type" value="{{ profile.welfare_type or '' }}"></label>
+    <label>CMS 等級<select name="cms_level"><option value=""></option>{% for i in range(1,9) %}<option value="第{{ i }}級" {{ 'selected' if client.cms_level=='第' ~ i ~ '級' }}>第{{ i }}級</option>{% endfor %}</select></label><label>支付基準<select name="payment_basis"><option value="一般價" {{ 'selected' if payment_basis=='一般價' }}>一般價</option><option value="原民／離島價" {{ 'selected' if payment_basis=='原民／離島價' }}>原民／離島價</option><option value="自費" {{ 'selected' if payment_basis=='自費' }}>自費</option></select></label><label>身障類別<input name="disability" value="{{ client.disability or '' }}"></label>
+    <label class="span-2">常用語言<input name="language" value="{{ profile.language or '' }}"></label>
+  </div></section>
+  <section class="panel edit-section"><h2>地址</h2><div class="edit-fields">
+    <label>縣市<input name="city" value="{{ profile.city or '' }}"></label><label>鄉鎮區<input name="district" value="{{ profile.district or '' }}"></label><label>村里<input name="village" value="{{ profile.village or '' }}"></label><label class="span-2">居住地址<input name="address" value="{{ client.address or '' }}"></label><label>緯度<input type="number" step="any" name="latitude" value="{{ profile.latitude if profile.latitude is not none else '' }}"></label><label>經度<input type="number" step="any" name="longitude" value="{{ profile.longitude if profile.longitude is not none else '' }}"></label>
+  </div></section>
+  <section class="panel edit-section"><h2>聯絡人與照顧者</h2><div class="edit-fields">
+    <label>主要聯絡人<input name="contact_name" value="{{ profile.contact_name or '' }}"></label><label>關係<input name="contact_relation" value="{{ profile.contact_relation or '' }}"></label><label>聯絡電話<input name="contact_phone" value="{{ profile.contact_phone or '' }}"></label><label>主要照顧者<input name="caregiver_name" value="{{ profile.caregiver_name or '' }}"></label><label>與個案之關係<input name="caregiver_relation" value="{{ profile.caregiver_relation or '' }}"></label><label>照顧者手機<input name="caregiver_phone" value="{{ profile.caregiver_phone or '' }}"></label><label>居住狀況<input name="living_status" value="{{ profile.living_status or '' }}"></label><label>教育程度<input name="education" value="{{ profile.education or '' }}"></label>
+  </div></section>
+  <details class="panel edit-section"><summary><h2>仁寶個案明細延伸欄位</h2><small>戶籍／居住地址、代理人、身障與同住人員等欄位會保留在個案資料中。</small></summary><div class="edit-fields">
+    {% for key,label in extra_fields %}<label class="{{ 'span-2' if key in ['registered_address','disability_categories','co_residents','application_services','family_map_note'] else '' }}">{{ label }}{% if key in ['disability_categories','co_residents','application_services','family_map_note'] %}<textarea name="{{ key }}">{{ request.form.get(key, extra.get(key,'')) }}</textarea>{% else %}<input name="{{ key }}" value="{{ request.form.get(key, extra.get(key,'')) }}">{% endif %}</label>{% endfor %}
+  </div></details>
+  <section class="panel edit-section"><h2>服務與健康資訊</h2><div class="edit-fields">
+    <label>主責督導<input name="main_supervisor" list="supervisor-options" value="{{ request.form.get('main_supervisor', client.main_supervisor or '') }}"></label><label>副督導<input name="deputy_supervisor" list="supervisor-options" value="{{ request.form.get('deputy_supervisor', client.deputy_supervisor or '') }}"></label><datalist id="supervisor-options">{% for name in supervisors %}<option value="{{ name }}">{% endfor %}</datalist><label>服務開始日期<input type="date" name="service_start" value="{{ request.form.get('service_start', client.service_start) }}"></label><label>服務結束日期<span class="readonly-value">{{ profile.service_end or '—' }}</span><small>由結案／恢復服務流程自動管理。</small></label><label>目前狀態<span class="readonly-value status-badge status-{{ 'service' if client.status=='服務中' else 'paused' if client.status=='暫停' else 'closed' }}">{{ client.status }}</span>{% if client.id %}<a class="field-link" href="{{ url_for('client_detail', item_id=client.id, tab='status') }}">前往變更狀態</a>{% endif %}</label><label class="span-2">疾病史<textarea name="disease_history">{{ request.form.get('disease_history', profile.disease_history or '') }}</textarea></label><label class="span-2">照顧摘要<textarea name="care_summary">{{ request.form.get('care_summary', profile.care_summary or '') }}</textarea></label>
+  </div></section>
+  <div class="edit-toolbar bottom"><button class="btn gold" type="submit">✓ 儲存</button><a class="btn ghost" href="{{ url_for('client_detail', item_id=client.id) if client.id else url_for('clients') }}">取消</a></div>
+</form>
+{% endblock %}

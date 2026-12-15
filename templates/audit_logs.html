@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block page_title %}異動紀錄{% endblock %}
+{% block content %}
+<section class="panel"><div class="luna-table-wrap"><table><thead><tr><th>時間</th><th>模組</th><th>動作</th><th>目標</th><th>修改者</th></tr></thead><tbody>{% for l in logs %}<tr><td>{{ l.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ l.module }}</td><td>{{ l.action }}</td><td>{{ l.target }}</td><td>{{ l.actor }}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

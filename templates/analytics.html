@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="tabs analytics-tabs">
+  <a class="{{ 'active' if view=='enterprise-overview' }}" href="{{ url_for('analytics',view='enterprise-overview') }}">企業總覽</a>
+  <a class="{{ 'active' if view=='employee-overview' }}" href="{{ url_for('analytics',view='employee-overview') }}">員工總覽</a>
+  <a class="{{ 'active' if view=='case-overview' }}" href="{{ url_for('analytics',view='case-overview') }}">個案總覽</a>
+  <a class="{{ 'active' if view=='operation-trends' }}" href="{{ url_for('analytics',view='operation-trends') }}">營運趨勢</a>
+  <a class="{{ 'active' if view=='operation-analysis' }}" href="{{ url_for('analytics',view='operation-analysis') }}">營運分析</a>
+</div>
+
+{% if view == 'enterprise-overview' %}
+<section class="dashboard-grid analytics-metrics">
+  <article class="metric"><span>員工（含居服員）</span><strong>{{ stats.total_employees }}</strong></article><article class="metric"><span>居服員</span><strong>{{ stats.active_employees }}</strong></article>
+  <article class="metric"><span>個案（含暫停）</span><strong>{{ stats.total_clients }}</strong></article><article class="metric"><span>服務中</span><strong>{{ stats.active_clients }}</strong></article>
+  <article class="metric"><span>本月排班</span><strong>{{ stats.monthly_scheduled }}</strong></article><article class="metric"><span>本月執行</span><strong>{{ stats.monthly_completed }}</strong></article>
+  <article class="metric"><span>本月預計營收</span><strong>${{ '{:,}'.format(stats.monthly_estimated_revenue) }}</strong></article><article class="metric"><span>本月執行營收</span><strong>${{ '{:,}'.format(stats.monthly_revenue) }}</strong></article>
+</section>
+<section class="analytics-luna-overview" aria-label="企業總覽趨勢">
+  <article class="analytics-luna-chart"><header><h2>每月服務進度</h2><span>近十二月</span></header>{% set max_scheduled=(months|map(attribute='scheduled')|max) or 1 %}<div class="analytics-luna-bars">{% for month in months %}<div><i style="height:{{ [5,(month.scheduled/max_scheduled*150)|round(0,'ceil')|int]|max }}px"></i><b style="height:{{ [4,(month.completed/max_scheduled*150)|round(0,'ceil')|int]|max }}px"></b><small>{{ month.label[5:] }}</small></div>{% endfor %}</div><footer><span class="scheduled">排班</span><span class="completed">完成</span></footer></article>
+  <article class="analytics-luna-chart"><header><h2>每月營收進度</h2><span>近十二月</span></header>{% set max_revenue=(months|map(attribute='revenue')|max) or 1 %}<div class="analytics-luna-lines">{% for month in months %}<div><span>{{ month.label[5:] }}</span><em style="width:{{ (month.revenue/max_revenue*100)|round(1) }}%"></em><strong>${{ '{:,}'.format(month.revenue) }}</strong></div>{% endfor %}</div><footer><span class="actual">實際營收</span></footer></article>
+</section>
+{% include 'analytics_trend.html' %}
+<div class="split-panels">
+  <section class="panel"><h2>個案狀態</h2>{% for row in client_statuses %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.total_clients or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% else %}<p class="empty-result">尚無資料</p>{% endfor %}</section>
+  <section class="panel"><h2>員工角色</h2>{% for row in roles %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.active_employees or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% else %}<p class="empty-result">尚無資料</p>{% endfor %}</section>
+</div>
+
+{% elif view == 'employee-overview' %}
+<section class="dashboard-grid analytics-metrics">
+  <article class="metric"><span>員工總數</span><strong>{{ stats.total_employees }}</strong></article>
+  <article class="metric"><span>在職員工</span><strong>{{ stats.active_employees }}</strong></article>
+  <article class="metric"><span>男性</span><strong>{{ employee_gender[0].value }}</strong></article><article class="metric"><span>女性</span><strong>{{ employee_gender[1].value }}</strong></article>
+  <article class="metric"><span>差勤紀錄</span><strong>{{ stats.attendance }}</strong></article>
+  <article class="metric"><span>有效請假</span><strong>{{ stats.leave }}</strong></article>
+</section>
+<div class="split-panels">
+  <section class="panel"><h2>角色分布</h2>{% for row in roles %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.active_employees or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section>
+  <section class="panel"><h2>任職狀態</h2>{% for row in employee_statuses %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.total_employees or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section>
+</div>
+<div class="split-panels"><section class="panel"><h2>年齡分布</h2>{% for row in employee_age %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.active_employees or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section><section class="panel"><h2>職務性質</h2>{% for row in employee_job_types %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.active_employees or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section></div>
+<section class="panel"><h2>員工服務量</h2><table class="analytics-table"><thead><tr><th>員工</th><th>服務筆數</th><th>服務時數</th></tr></thead><tbody>{% for row in employee_workload %}<tr><td>{{ row.name }}</td><td>{{ row.services }}</td><td>{{ (row.minutes/60)|round(1) }}</td></tr>{% else %}<tr><td colspan="3" class="empty-result">尚無服務資料</td></tr>{% endfor %}</tbody></table></section>
+
+{% elif view == 'case-overview' %}
+<section class="dashboard-grid analytics-metrics">
+  <article class="metric"><span>個案總數</span><strong>{{ stats.total_clients }}</strong></article>
+  <article class="metric"><span>服務中個案</span><strong>{{ stats.active_clients }}</strong></article>
+  <article class="metric"><span>男性</span><strong>{{ case_gender[0].value }}</strong></article><article class="metric"><span>女性</span><strong>{{ case_gender[1].value }}</strong></article>
+  <article class="metric"><span>累計服務時數</span><strong>{{ stats.hours }}</strong></article>
+</section>
+<div class="split-panels">
+  <section class="panel"><h2>個案狀態</h2>{% for row in client_statuses %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.total_clients or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section>
+  <section class="panel"><h2>CMS 等級</h2>{% for row in cms %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.total_clients or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section>
+</div>
+<div class="split-panels"><section class="panel"><h2>年齡分布</h2>{% for row in case_age %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.active_clients or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section><section class="panel"><h2>障礙等級</h2>{% for row in disability_levels %}<div class="progress-row"><span>{{ row.label }}</span><progress max="{{ stats.active_clients or 1 }}" value="{{ row.value }}"></progress><strong>{{ row.value }}</strong></div>{% endfor %}</section></div>
+<section class="panel"><h2>服務區域</h2><div class="analytics-distribution">{% for row in districts %}<article><span>{{ row.label }}</span><strong>{{ row.value }}</strong></article>{% else %}<p class="empty-result">尚無區域資料</p>{% endfor %}</div></section>
+
+{% elif view == 'operation-trends' %}
+<section class="dashboard-grid analytics-metrics">
+  <article class="metric"><span>累計排班</span><strong>{{ stats.schedules }}</strong></article>
+  <article class="metric"><span>完成班表</span><strong>{{ stats.completed }}</strong></article>
+  <article class="metric"><span>完成率</span><strong>{{ stats.completion_rate }}%</strong></article>
+  <article class="metric"><span>服務時數</span><strong>{{ stats.hours }}</strong></article>
+</section>
+{% include 'analytics_trend.html' %}
+
+{% else %}
+<form class="analytics-period-toolbar" method="get" aria-label="營運分析條件">
+  <input type="hidden" name="view" value="operation-analysis">
+  <label>統計週期<select name="granularity"><option value="day" {{ 'selected' if analysis_granularity=='day' }}>日統計</option><option value="week" {{ 'selected' if analysis_granularity=='week' }}>週統計</option><option value="month" {{ 'selected' if analysis_granularity=='month' }}>月統計</option></select></label>
+  <label>起始月份<input type="month" name="start" value="{{ analysis_start.strftime('%Y-%m') }}"></label>
+  <span class="analytics-period-separator">～</span>
+  <label>結束月份<input type="month" name="end" value="{{ analysis_end.strftime('%Y-%m') }}"></label>
+  <button class="btn info" type="submit">套用</button>
+</form>
+<div class="analytics-refresh-note">本統計僅供參考，實際請以報表產出為準。資料更新時間：{{ analysis_updated }}</div>
+<section class="dashboard-grid analytics-metrics">
+  <article class="metric"><span>排班總數</span><strong>{{ stats.schedules }}</strong></article>
+  <article class="metric"><span>完成班表</span><strong>{{ stats.completed }}</strong></article>
+  <article class="metric"><span>等待處理</span><strong>{{ stats.pending }}</strong></article>
+  <article class="metric"><span>達成率</span><strong>{{ stats.completion_rate }}%</strong></article>
+</section>
+<section class="analytics-chart-grid" aria-label="營運分析圖表">
+  {% for metric in analysis_metrics %}
+  <article class="panel analytics-chart-card">
+    <header><div><h2>{{ metric.title }}</h2><p>{{ metric.subtitle }} <small>單位：{{ metric.unit }}</small></p></div></header>
+    {% if metric.rows %}
+    <div class="analytics-bars">{% set max_value = metric.rows|map(attribute=metric.field)|max or 1 %}{% for row in metric.rows %}<div class="analytics-bar-row"><span class="analytics-bar-label"><b>{{ row.code }}</b> {{ row.name }}</span><span class="analytics-bar-track"><i style="width: {{ ((row[metric.field] / max_value) * 100)|round(1) }}%"></i></span><strong>{{ row[metric.field] }}{{ metric.unit }}</strong></div>{% endfor %}</div>
+    {% else %}<p class="empty-result">目前區間沒有資料</p>{% endif %}
+  </article>
+  {% endfor %}
+</section>
+<div class="split-panels">
+  <section class="panel"><h2>服務項目分析</h2><table class="analytics-table"><thead><tr><th>碼別</th><th>服務項目</th><th>筆數</th><th>時數</th></tr></thead><tbody>{% for row in service_usage %}<tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.count }}</td><td>{{ (row.minutes/60)|round(1) }}</td></tr>{% else %}<tr><td colspan="4" class="empty-result">尚無服務資料</td></tr>{% endfor %}</tbody></table></section>
+  <section class="panel"><h2>人力負載分析</h2><table class="analytics-table"><thead><tr><th>員工</th><th>服務筆數</th><th>時數</th></tr></thead><tbody>{% for row in employee_workload %}<tr><td>{{ row.name }}</td><td>{{ row.services }}</td><td>{{ (row.minutes/60)|round(1) }}</td></tr>{% else %}<tr><td colspan="3" class="empty-result">尚無服務資料</td></tr>{% endfor %}</tbody></table></section>
+</div>
+{% endif %}
+{% endblock %}

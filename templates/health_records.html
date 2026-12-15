@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block page_title %}防疫紀錄{% endblock %}
+{% block content %}
+<div class="tabs detail-tabs vaccine-tabs">
+  {% for key,label in names.items() %}<a class="{{ 'active' if key==record_type }}" href="{{ url_for('health_records',record_type=key) }}">{{ label }}</a>{% endfor %}
+</div>
+<div class="health-page">
+  <div class="health-toolbar">
+    <button class="btn info" type="button" data-toggle-target="health-editor">新增</button>
+    <a class="btn ghost" href="{{ url_for('health_xlsx',record_type=record_type) }}">匯出 Excel</a><a class="btn ghost" href="{{ url_for('health_csv',record_type=record_type) }}">CSV</a>
+    {% if vaccine %}<span>服務中個案　施打人數：<strong>{{ vaccinated }}</strong> / {{ vaccine_rows|length }}</span>{% endif %}
+  </div>
+  {% set row=edit_row %}
+  <form id="health-editor" class="visit-edit-form" method="post" {{ '' if row or request.args.get('client_id') or request.args.get('employee_id') else 'hidden' }}>
+    <input type="hidden" name="item_id" value="{{ row.id if row else '' }}">
+    <div class="edit-fields">
+      <label>個案<select name="client_id"><option value="">不指定</option>{% for client in clients %}<option value="{{ client.id }}" {{ 'selected' if (row and row.client_id==client.id) or request.args.get('client_id')==client.id|string }}>{{ client.case_no }}｜{{ client.name }}</option>{% endfor %}</select></label>
+       <label>員工<select name="employee_id"><option value="">不指定</option>{% for employee in employees %}<option value="{{ employee.id }}" {{ 'selected' if (row and row.employee_id==employee.id) or request.args.get('employee_id')==employee.id|string }}>{{ employee.code }}｜{{ employee.name }}</option>{% endfor %}</select></label>
+      <label>日期<input type="date" name="recorded_on" value="{{ row.recorded_on if row else today }}"></label>
+      <label>狀態<select name="status">{% for value in ['尚未施打','已施打','正常','異常'] %}<option {{ 'selected' if row and row.status==value }}>{{ value }}</option>{% endfor %}</select></label>
+      <label>疫苗廠牌<input name="brand" value="{{ row.brand if row else '' }}"></label>
+      <label>數值／地點<input name="value" value="{{ row.value if row else '' }}"></label>
+      <label class="span-2">備註<textarea name="notes">{{ row.notes if row else '' }}</textarea></label>
+      <button class="btn gold">儲存</button>
+    </div>
+  </form>
+  {% if vaccine %}
+  <form class="health-column-filters" method="get">
+    <input name="case_no" value="{{ request.args.get('case_no','') }}" placeholder="輸入案號">
+    <input name="name" value="{{ request.args.get('name','') }}" placeholder="輸入姓名">
+    <select name="shot_status"><option value="">選擇施打狀況</option>{% for value in ['尚未施打','已施打'] %}<option {{ 'selected' if request.args.get('shot_status')==value }}>{{ value }}</option>{% endfor %}</select>
+    <input name="brand" value="{{ request.args.get('brand','') }}" placeholder="輸入疫苗廠牌">
+    <select name="client_status"><option value="">服務中</option>{% for value in ['暫停','結案'] %}<option {{ 'selected' if request.args.get('client_status')==value }}>{{ value }}</option>{% endfor %}</select>
+    <select name="category"><option value="">全部分類</option>{% for value in categories %}<option {{ 'selected' if request.args.get('category')==value }}>{{ value }}</option>{% endfor %}</select>
+    <button class="btn">篩選</button>
+  </form>
+  <div class="luna-table-wrap"><table class="health-table"><thead><tr><th>#</th><th>案號</th><th>姓名</th><th>施打狀況</th><th>疫苗廠牌</th><th>施打日期</th><th>照片</th><th>備註</th><th>功能</th><th>狀態</th><th>分類</th></tr></thead><tbody>
+    {% for item in vaccine_rows %}{% set record=item.record %}<tr><td>{{ loop.index }}</td><td>{{ item.client.case_no }}</td><td><a href="{{ url_for('client_detail',item_id=item.client.id) }}">{{ item.client.name }}</a></td><td>{{ record.status if record else '尚未施打' }}</td><td>{{ record.brand if record else '' }}</td><td>{{ record.recorded_on if record else '' }}</td><td>—</td><td>{{ record.notes if record else '' }}</td><td>{% if record %}<a class="btn sm" href="{{ url_for('health_records',record_type=record_type,edit=record.id) }}#health-editor">編輯</a>{% else %}<a class="btn sm info" href="{{ url_for('health_records',record_type=record_type,client_id=item.client.id) }}#health-editor">新增</a>{% endif %}</td><td>{{ item.client.status }}</td><td>{{ item.client.profile.category if item.client.profile else '' }}</td></tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% else %}
+  <div class="luna-table-wrap"><table class="health-table"><thead><tr><th>個案</th><th>員工</th><th>日期</th><th>狀態</th><th>數值／地點</th><th>備註</th><th>功能</th></tr></thead><tbody>
+    {% for row in records %}<tr><td>{{ row.client.name if row.client else '' }}</td><td>{{ row.employee.name if row.employee else '' }}</td><td>{{ row.recorded_on }}</td><td>{{ row.status }}</td><td>{{ row.value }}</td><td>{{ row.notes }}</td><td><a class="btn sm" href="{{ url_for('health_records',record_type=record_type,edit=row.id) }}#health-editor">編輯</a></td></tr>{% else %}<tr><td colspan="7">尚無資料</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+</div>
+{% endblock %}
